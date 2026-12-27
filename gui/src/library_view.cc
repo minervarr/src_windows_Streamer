@@ -331,14 +331,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
             if (isSelected) {
                 const float badge = titleS * 1.15f;
                 const float bx = tx + g.tileW - badge, by = cy - badge * 0.12f;
-                c.rect(bx, by, badge, badge, theme::kAccent);
-                // The tick is drawn, not typed: U+2713 is not in the MSDF
-                // atlas and comes out as an empty box.
-                const float t = std::max(1.5f, badge * 0.12f);
-                c.segment(bx + badge * 0.24f, by + badge * 0.52f,
-                          bx + badge * 0.43f, by + badge * 0.72f, t, theme::kBackground);
-                c.segment(bx + badge * 0.43f, by + badge * 0.72f,
-                          bx + badge * 0.76f, by + badge * 0.28f, t, theme::kBackground);
+                theme::checkbox(c, bx + badge * 0.5f, by + badge * 0.5f, badge, true);
                 titleW -= badge + titleS * 0.25f;
             }
             drawTruncated(c, album.title, tx, cy, titleW, titleS, theme::kText);
@@ -431,7 +424,6 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     c.rect(c.left(), c.top(), c.w(), c.h(), {0.0f, 0.0f, 0.0f, 0.72f});
     textOf(c).occlude(c.left(), c.top(), c.w(), c.h());
     c.rect(px, py, panelW, panelH, theme::kPanel, rowH * 0.2f);
-    c.rect(px, py, std::max(3.0f, rowH * 0.06f), panelH, theme::kDanger, rowH * 0.2f);
 
     const float padX = rowH * 0.7f;
     float ty = py + rowH * 0.5f;

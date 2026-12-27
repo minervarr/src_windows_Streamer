@@ -972,7 +972,7 @@ int StreamerApp::run(const Options& opts) {
         countryOptions.emplace_back("Auto");
         countryOptions.emplace_back("All");
         for (const config::Account& a : cfg.accounts)
-            countryOptions.push_back(a.country.empty() ? "?" : a.country);
+            countryOptions.push_back(!a.country.empty() ? a.country : "#" + std::to_string(countryOptions.size() - 1));
         countryOptionViews.assign(countryOptions.begin(), countryOptions.end());
         if (countryPickerIndex >= (int)countryOptions.size()) countryPickerIndex = 0;
     };
@@ -1478,6 +1478,7 @@ int StreamerApp::run(const Options& opts) {
                 } else if (act >= gui::ActTableHeaderBase && act < gui::ActTableRowBase) {
                     auto sc = gui::sortColumnForTableIndex(act - gui::ActTableHeaderBase);
                     if (sc != search::SortColumn::None) app.act(ui::Action::SortResults, (int)sc);
+                    else if (act == gui::ActTableHeaderBase) app.act(searchCtl.selected().empty() ? ui::Action::SelectAll : ui::Action::ClearSelection);
                 // Must precede the ActTableRowBase catch-all below: the row range is open-ended (one action per
                 // result), so anything tested after it would never be reached.
                 } else if (act >= gui::ActCountryPickerBase) {
@@ -1885,7 +1886,9 @@ int StreamerApp::run(const Options& opts) {
                 // The region and account that answer, always in view (the picker itself stays under the search field).
                 const float cy = areaBottom - rowH * 1.4f;
                 canvas.rect(contentX, cy, sideW, rowH * 1.4f, theme::kPanel, rowH * 0.2f);
-                const std::string region = countryOptions.empty() ? std::string("Auto") : countryOptions[(size_t)countryPickerIndex];
+                std::string region = countryOptions.empty() ? std::string("Auto") : countryOptions[(size_t)countryPickerIndex];
+                if (countryPickerIndex == 0 && !settingsCtl.config().accounts.empty() && !settingsCtl.config().accounts.front().country.empty())
+                    region = "Auto \xC2\xB7 " + settingsCtl.config().accounts.front().country;
                 const std::string who = settingsCtl.config().accounts.empty() ? std::string() : settingsCtl.config().accounts.front().email;
                 textOf(canvas).text(region, contentX + rowH * 0.3f, cy + rowH * 0.2f, rowH * 0.42f, theme::kText);
                 textOf(canvas).text(truncateToWidth(canvas, who, sideW - rowH * 0.6f, rowH * 0.3f, FontStyle::Roman),

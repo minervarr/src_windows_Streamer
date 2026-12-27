@@ -1,4 +1,5 @@
 #include "views.hh"
+#include "table_apa.hh"
 #include <functional>
 #include "ui_text.hh"
 #include "selection_summary.hh"
@@ -27,8 +28,8 @@ const std::vector<widgets::TableColumn>& searchTableColumns() {
     // the order they are DROPPED in when the window is too narrow to pay for
     // them — see searchTableColumnsFor() — so it is load-bearing, not cosmetic.
     static const std::vector<widgets::TableColumn> cols = {
-        {"Sel", 0.5f}, {"Title", 2.2f}, {"Artist", 1.6f}, {"Album", 1.6f}, {"Year", 0.6f},
-        {"Time", 0.7f}, {"Quality", 0.9f}, {"Label", 1.2f}, {"Genre", 1.0f}, {"Explicit", 0.8f},
+        {"Sel", 0.5f}, {"Title", 2.2f}, {"Artist", 1.6f}, {"Album", 1.6f}, {"Year", 0.85f},
+        {"Time", 0.95f}, {"Quality", 1.15f}, {"Label", 1.2f}, {"Genre", 1.0f}, {"Explicit", 0.8f},
         {"Type", 0.8f}, {"Country", 0.8f}, {"Date", 0.8f},
     };
     return cols;
@@ -85,7 +86,7 @@ constexpr float kResizeStripPx = 6.0f;
 std::string cellForResult(const search::SearchController& ctl, int row, int col) {
     const auto& r = ctl.results()[(size_t)row];
     switch (col) {
-        case 0:  return ctl.is_downloaded(row) ? "\xE2\x9C\x93 Tuyo" : (ctl.is_selected(row) ? "[x]" : "[ ]");
+        case 0:  return std::string();   // drawn as a checkbox by drawApaTable
         case 1:  return r.title;
         case 2:  return r.artist;
         case 3:  return r.album;
@@ -176,14 +177,14 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
 
     // ── Search box + cheatsheet toggle + submit ─────────────────────────────
     float fieldH = rowH * 1.2f;
-    float cheatBtnW = fieldH, submitBtnW = area.w * 0.12f, filtersBtnW = area.w * 0.18f;
+    float cheatBtnW = 0.0f, submitBtnW = area.w * 0.12f, filtersBtnW = area.w * 0.18f;
     Rect fieldRect = {area.x, y, area.w - cheatBtnW - submitBtnW - filtersBtnW - pad * 3.0f, fieldH};
     Rect filtersRect = {fieldRect.x + fieldRect.w + pad, y, filtersBtnW, fieldH};
     Rect cheatRect = {filtersRect.x + filtersRect.w + pad, y, cheatBtnW, fieldH};
     Rect submitRect = {cheatRect.x + cheatRect.w + pad, y, submitBtnW, fieldH};
 
     widgets::drawTextField(c, fieldRect, queryField, queryFocused,
-                           "Search: miles davis, daft punk m\xC3\xA1s de 3 min, luisa sonza desde 2020...",
+                           ui::text(ui::Text::SearchHint),
                            theme::kTextField);
     hits.push_back({fieldRect, ActQueryFieldClick});
     {
@@ -194,13 +195,9 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
                       btnState(hoveredAction, pointer.down, ActToggleFilters), fieldH * 0.2f);
         hits.push_back({filtersRect, ActToggleFilters});
     }
-    theme::button(c, cheatRect.x, cheatRect.y, cheatRect.w, cheatRect.h, "?",
-                 ctl.cheatsheet_open() ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
-                 btnState(hoveredAction, pointer.down, ActToggleCheatsheet), fieldH * 0.2f);
     theme::button(c, submitRect.x, submitRect.y, submitRect.w, submitRect.h, "Search",
                  theme::ButtonKind::Primary, btnState(hoveredAction, pointer.down, ActSubmitSearch),
                  fieldH * 0.2f);
-    hits.push_back({cheatRect, ActToggleCheatsheet});
     hits.push_back({submitRect, ActSubmitSearch});
     y += fieldH + pad;
 
@@ -431,11 +428,13 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         primaryIdx = indexForSortColumn(ctl.sort_keys()[0].col);
         primaryAsc = ctl.sort_keys()[0].asc;
     }
-    auto visibleRows = widgets::drawSortableTable(
-        c, tableArea, cols, cellFn, rowCount,
-        primaryIdx, primaryAsc,
-        tableScrollPx, rowH, hoverRow, hoverHeaderCol, tstyle,
-        kCellFit, &table.columnWidthsPx);
+    gui::ApaRows apa;
+    apa.selected = [&ctl](int row) { return ctl.is_selected(row); };
+    apa.owned = [&ctl](int row) { return ctl.is_downloaded(row); };
+    apa.selectedCount = (int)ctl.selected().size();
+    for (int i = 0; i < rowCount; ++i) if (!ctl.is_downloaded(i)) ++apa.selectableCount;
+    auto visibleRows = gui::drawApaTable(c, tableArea, cols, cellFn, rowCount, primaryIdx, primaryAsc,
+                                         tableScrollPx, rowH, hoverRow, hoverHeaderCol, &table.columnWidthsPx, apa);
 
     // Resize-boundary indicator: a thin accent line spanning header+body,
     // shown while hovering a boundary or actively dragging it.
@@ -538,12 +537,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
     // of `hits` so a click can't select them — this is the primary guard;
     // toggle_selected() also refuses them as defense in depth.
     for (auto& vr : visibleRows) {
-        if (ctl.is_downloaded(vr.index)) {
-            c.rect(vr.rect.x, vr.rect.y, vr.rect.w, vr.rect.h,
-                  Color{theme::kDim.r, theme::kDim.g, theme::kDim.b, 0.35f});
-        } else {
-            hits.push_back({vr.rect, ActTableRowBase + vr.index});
-        }
+        if (!ctl.is_downloaded(vr.index)) hits.push_back({vr.rect, ActTableRowBase + vr.index});
     }
 
     // ── Hover-reveal ("ghost") popup for a truncated cell ───────────────────

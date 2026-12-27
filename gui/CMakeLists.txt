@@ -62,6 +62,7 @@ set(_gui_sources
     src/library_view.cc
     src/downloads_view.cc
     src/signin_view.cc
+    src/table_apa.cc
     src/views.cc
     ${_gui_host_sources}
 )

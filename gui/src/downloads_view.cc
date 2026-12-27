@@ -51,7 +51,7 @@ void draw_downloads(Canvas& c, const Rect& area, const presenter::QueueSnapshot&
     const float rh = rowH * 1.15f;
     for (size_t i = 0; i < snap.jobs.size() && y + rh <= area.y + area.h; ++i) {
         const auto& j = snap.jobs[i];
-        c.rect(area.x, y, area.w, rh, theme::kPanel, rh * 0.12f);
+        c.rect(area.x, y + rh - std::max(1.0f, rowH * 0.03f), area.w, std::max(1.0f, rowH * 0.03f), theme::kTrack);
         const char* st = j.status == JobStatus::Running ? ui::text(ui::Text::Downloading)
                        : j.status == JobStatus::Waiting ? ui::text(ui::Text::Waiting)
                        : j.status == JobStatus::Done    ? ui::text(ui::Text::Done)
