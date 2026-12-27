@@ -27,6 +27,7 @@
 #include "theme.hh"
 #include "views.hh"
 #include "downloads_view.hh"
+#include "signin_view.hh"
 #include "download_queue.hh"
 #include "app_actions.hh"
 #include "ui_actions.hh"
@@ -1065,8 +1066,12 @@ int StreamerApp::run(const Options& opts) {
     float lastSettingsAreaH = 0.0f;  // and the height it had to fit into
     bool libraryLoaded = false;
 
-    enum class Screen { Search, Settings, Library, Downloads };
+    enum class Screen { Search, Settings, Library, Downloads, SignIn };
     Screen activeScreen = start_settings ? Screen::Settings : Screen::Search;
+    // First run: no account has a session yet, so the first thing shown is sign-in, not an empty search.
+    if (!start_settings && opts.captureScreens.empty() && settingsCtl.config().accounts.empty()
+        ? true : (!start_settings && opts.captureScreens.empty() && settingsCtl.config().accounts.front().auth_token.empty()))
+        activeScreen = Screen::SignIn;
     constexpr int kActNavSearch = 9000, kActNavSettings = 9001, kActNavLibrary = 9002, kActNavDownloads = 9003;
 
     // Everything that invalidates the on-screen library: entering the screen,
@@ -1103,6 +1108,7 @@ int StreamerApp::run(const Options& opts) {
         if (name == "settings")     activeScreen = Screen::Settings;
         else if (name == "library") activeScreen = Screen::Library;
         else if (name == "downloads") activeScreen = Screen::Downloads;
+        else if (name == "signin") activeScreen = Screen::SignIn;
         else                        activeScreen = Screen::Search;
     };
     if (capturing) {
@@ -1339,6 +1345,23 @@ int StreamerApp::run(const Options& opts) {
                 continue;
             }
 
+            if (activeScreen == Screen::SignIn) {
+                if (hit.action == gui::ActSignInAdvanced) {
+                    app.act(ui::Action::SignInAdvanced);   // the advanced form is the Settings account editor
+                    activeScreen = Screen::Settings;
+                } else if (hit.action == gui::ActLoginWithPassword) {
+                    if (app.act(ui::Action::SignIn, 0,
+                                settingsFields[gui::FieldEmail].text + "\n" + settingsFields[gui::FieldPassword].text)) {
+                        loadedAccountIdx = -1;
+                        activeScreen = Screen::Search;
+                    }
+                    settingsFields[gui::FieldPassword] = widgets::TextFieldState{};
+                } else if (hit.action >= gui::ActFieldFocusBase && hit.action < gui::ActFieldFocusBase + gui::FieldCount) {
+                    focusedField = hit.action - gui::ActFieldFocusBase;
+                }
+                continue;
+            }
+
             if (activeScreen == Screen::Downloads) {
                 if (hit.action == gui::ActDlClearFinished) app.act(ui::Action::ClearFinishedDownloads);
                 else if (hit.action == gui::ActDlOpenFolder) app.act(ui::Action::OpenDownloadFolder);
@@ -1529,12 +1552,41 @@ int StreamerApp::run(const Options& opts) {
             }
         }
 
-        if (activeScreen == Screen::Search) {
-            // Enter submits the search regardless of pointer position.
+        if (activeScreen == Screen::SignIn) {
+            if (focusedField < 0) focusedField = gui::FieldEmail;
+            if (widgets::textFieldHandleInput(settingsFields[focusedField], input, &clipboardIo))
+                ensureGlyphsFor(settingsFields[focusedField].text);
             if (input.keyWentDown(key::Enter)) {
-                searchCtl.search(queryField.text, std::string(gui::kTypePickerOptions[(size_t)typePickerIndex]));
-                refreshDownloaded();
+                if (focusedField == gui::FieldEmail) focusedField = gui::FieldPassword;
+                else if (app.act(ui::Action::SignIn, 0, settingsFields[gui::FieldEmail].text + "\n" +
+                                                        settingsFields[gui::FieldPassword].text)) {
+                    loadedAccountIdx = -1;
+                    activeScreen = Screen::Search;
+                    settingsFields[gui::FieldPassword] = widgets::TextFieldState{};
+                }
+            }
+        } else if (activeScreen == Screen::Search) {
+            // Enter submits the search regardless of pointer position.
+            // Shortcuts: Enter searches, Ctrl+Enter downloads the selection, Ctrl+A selects every visible result,
+            // Ctrl+K puts the cursor back in the search field (it is always the focused field here), Esc clears the
+            // selection (or closes the Filters panel first). Space is typed text in the field, so selecting rows by
+            // keyboard is Ctrl+Space on the row under the pointer.
+            if (input.keyWentDown(key::Enter) && input.ctrlDown) {
+                app.act(ui::Action::StartDownload);
+            } else if (input.keyWentDown(key::Enter)) {
+                app.act(ui::Action::Search, 0, queryField.text);
                 tableScrollPx = 0.0f;
+            }
+            if (input.ctrlDown && input.keyWentDown('A')) app.act(ui::Action::SelectAll);
+            if (input.ctrlDown && input.keyWentDown('K')) {
+                queryField.cursorByte = queryField.text.size();
+                queryField.selectionAnchor = 0;   // selects the whole text, ready to be replaced
+            }
+            if (input.ctrlDown && input.keyWentDown(key::Space) && hoverRow >= 0)
+                app.act(ui::Action::ToggleSelect, hoverRow);
+            if (input.keyWentDown(key::Escape)) {
+                if (searchCtl.filters_open()) searchCtl.toggle_filters();
+                else app.act(ui::Action::ClearSelection);
             }
             if (widgets::textFieldHandleInput(queryField, input, &clipboardIo))
                 ensureGlyphsFor(queryField.text);
@@ -1641,7 +1693,7 @@ int StreamerApp::run(const Options& opts) {
             if (activeScreen == Screen::Search) {
                 wantAction = gui::ActQueryFieldClick;
                 field = &queryField;
-            } else if (activeScreen == Screen::Settings && focusedField >= 0) {
+            } else if ((activeScreen == Screen::Settings || activeScreen == Screen::SignIn) && focusedField >= 0) {
                 wantAction = gui::ActFieldFocusBase + focusedField;
                 field = &settingsFields[focusedField];
             }
@@ -1765,6 +1817,9 @@ int StreamerApp::run(const Options& opts) {
                                  ptr, dtSeconds, tableInteraction,
                                  countryOptionViews, countryPickerIndex,
                                  settingsCtl.config().settings.quality, hits);
+            } else if (activeScreen == Screen::SignIn) {
+                gui::draw_signin(canvas, area, settingsFields, focusedField, settingsCtl.last_error(), hoveredAction,
+                                 input.pointerDown, rowH, hits);
             } else if (activeScreen == Screen::Downloads) {
                 gui::draw_downloads(canvas, area, dls, rowH, hoveredAction, input.pointerDown, hits);
             } else if (activeScreen == Screen::Library) {
