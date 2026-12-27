@@ -1,9 +1,9 @@
 [submodule "src_Streamer"]
 	path = src_Streamer
 	url = https://github.com/minervarr/src_Streamer.git
-[submodule "third_party/src_VkCanvasLbLaw"]
-	path = third_party/src_VkCanvasLbLaw
-	url = https://github.com/minervarr/src_VkCanvasLbLaw.git
+[submodule "third_party/src_VulkanCanvas"]
+	path = third_party/src_VulkanCanvas
+	url = https://github.com/minervarr/src_VulkanCanvas.git
 [submodule "assets/fonts"]
 	path = assets/fonts
 	url = https://github.com/minervarr/assets-fonts

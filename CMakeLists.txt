@@ -11,10 +11,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT _multi)
 endif()
 
 # Bundled first-party library (submodule named like its repository); it nests src_VulkanFontEngine.
-set(VK_CANVAS_DIR   "${CMAKE_CURRENT_LIST_DIR}/third_party/src_VkCanvasLbLaw" CACHE PATH "src_VkCanvasLbLaw (submodule)")
-set(FONT_ENGINE_DIR "${VK_CANVAS_DIR}/src_VulkanFontEngine" CACHE PATH "src_VulkanFontEngine (nested in src_VkCanvasLbLaw)")
+set(VK_CANVAS_DIR   "${CMAKE_CURRENT_LIST_DIR}/third_party/src_VulkanCanvas" CACHE PATH "src_VulkanCanvas (submodule)")
+set(FONT_ENGINE_DIR "${VK_CANVAS_DIR}/src_VulkanFontEngine" CACHE PATH "src_VulkanFontEngine (nested in src_VulkanCanvas)")
 
-# Window glue of this platform: this repository's own copy (recipe doc_VkCanvasLbLaw/recipes/RECIPE_WINDOWS_WIN32.tex).
+# Window glue of this platform: this repository's own copy (recipe doc_VulkanCanvas/recipes/RECIPE_WINDOWS_WIN32.tex).
 set(STREAMER_GLUE_WINDOWS_DIR "${CMAKE_CURRENT_LIST_DIR}/glue/windows" CACHE PATH "Win32 glue (win32_platform.cc, host/)")
 set(FONT_ENGINE_TEST_DIR "${CMAKE_CURRENT_LIST_DIR}/../test_VulkanFontEngine" CACHE PATH "test_VulkanFontEngine checkout (tools/min_text_size)")
 
