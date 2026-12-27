@@ -68,14 +68,14 @@ void draw_downloads(Canvas& c, const Rect& area, const presenter::QueueSnapshot&
                         : j.status == JobStatus::Done   ? theme::kAccent : theme::kText;
         textOf(c).text(st, area.x + rowH * 0.3f, y + rh * 0.2f, rowH * 0.4f, col);
         const float tx = area.x + rowH * 3.4f;
-        textOf(c).text(truncateToWidth(c, j.item.title, area.w - rowH * 9.0f, rowH * 0.4f, FontStyle::Roman), tx,
+        textOf(c).text(truncateToWidth(c, j.item.title, area.w - rowH * 7.6f, rowH * 0.4f, FontStyle::Roman), tx,
                        y + rh * 0.16f, rowH * 0.4f, theme::kText);
         if (j.status == JobStatus::Running && snap.progress.total_bytes > 0) {
             const float f = std::min(1.0f, static_cast<float>(snap.progress.bytes) / static_cast<float>(snap.progress.total_bytes));
-            c.rect(tx, y + rh * 0.72f, area.w - rowH * 9.0f, rowH * 0.12f, theme::kTrack, rowH * 0.06f);
-            c.rect(tx, y + rh * 0.72f, (area.w - rowH * 9.0f) * f, rowH * 0.12f, theme::kAccent, rowH * 0.06f);
+            c.rect(tx, y + rh * 0.72f, area.w - rowH * 7.6f, rowH * 0.12f, theme::kTrack, rowH * 0.06f);
+            c.rect(tx, y + rh * 0.72f, (area.w - rowH * 7.6f) * f, rowH * 0.12f, theme::kAccent, rowH * 0.06f);
         } else if (j.status == JobStatus::Failed && !j.error.empty()) {
-            textOf(c).text(truncateToWidth(c, j.error, area.w - rowH * 9.0f, rowH * 0.3f, FontStyle::Roman), tx,
+            textOf(c).text(truncateToWidth(c, j.error, area.w - rowH * 7.6f, rowH * 0.3f, FontStyle::Roman), tx,
                            y + rh * 0.6f, rowH * 0.3f, theme::kDanger);
         }
         if (j.status == JobStatus::Failed || j.status == JobStatus::Done) {

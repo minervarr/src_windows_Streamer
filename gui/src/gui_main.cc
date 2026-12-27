@@ -1916,7 +1916,7 @@ int StreamerApp::run(const Options& opts) {
                 const float sy = h * 0.96f - safe.bottom - sh;
                 const float sx = contentX, sw = contentW;
                 // Same reason as the nav band above: text does not clip.
-                canvas.rect(0.0f, sy, w, h - sy, theme::kBackground);
+                canvas.rect(0.0f, sy, w, narrow ? sh + h * 0.012f : h - sy, theme::kBackground);   // narrow: stop above the nav band
                 canvas.rect(sx, sy, sw, sh, theme::kPanel, sh * 0.2f);
 
                 // Bytes, not tracks: a 20-track album whose first track is

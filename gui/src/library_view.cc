@@ -47,8 +47,15 @@ Grid gridFor(const Rect& gridArea, int albumCount, float rowH) {
 
 // The grid occupies everything below the header block; both draw_library and
 // libraryContentHeight need the same split.
+// On a narrow screen the filter field, the three sort buttons and "Actions" do not fit in one row: the filter keeps
+// the first row and the buttons wrap to a second one.
+bool wrapFilterRow(float areaW, float rowH) {
+    const float ffW = std::min(areaW * 0.28f, rowH * 9.0f);
+    return ffW + rowH * 0.5f + 3 * (rowH * 2.5f) + rowH * 0.5f + rowH * 3.4f > areaW;
+}
+
 Rect gridAreaFor(const Rect& area, float rowH) {
-    const float headerH = rowH * 4.2f;
+    const float headerH = rowH * (4.2f + (wrapFilterRow(area.w, rowH) ? 1.3f : 0.0f));
     return {area.x, area.y + headerH, area.w, std::max(0.0f, area.h - headerH - rowH * 1.4f)};
 }
 
@@ -233,15 +240,17 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     // ── Second row: filter, sort, and what to do with the one selected album ─────
     {
         const float ry = area.y + rowH * 2.5f, rh = rowH * 1.0f;
-        Rect ff = {area.x, ry, std::min(area.w * 0.28f, rowH * 9.0f), rh};
+        const bool wrap = wrapFilterRow(area.w, rowH);
+        Rect ff = {area.x, ry, wrap ? area.w : std::min(area.w * 0.28f, rowH * 9.0f), rh};
         widgets::drawTextField(c, ff, filterField, true, ui::text(ui::Text::FilterLibrary), theme::kTextField);
         hits.push_back({ff, ActLibFilterClick});
         const float sw = rowH * 2.3f, g2 = rowH * 0.2f;
-        float x = ff.x + ff.w + rowH * 0.5f;
+        float x = wrap ? area.x : ff.x + ff.w + rowH * 0.5f;
+        const float by = wrap ? ry + rh + rowH * 0.3f : ry;
         auto b = [&](const char* label, int action, bool active, bool disabled) {
-            theme::button(c, x, ry, sw, rh, label, active ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
+            theme::button(c, x, by, sw, rh, label, active ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
                           btnState(hoveredAction, pointerDown, action, disabled), rh * 0.2f);
-            if (!disabled) hits.push_back({{x, ry, sw, rh}, action});
+            if (!disabled) hits.push_back({{x, by, sw, rh}, action});
             x += sw + g2;
         };
         b(ui::text(ui::Text::ColTitle), ActLibSortTitle, ctl.sort_column() == libmgr::LibraryController::SortBy::Title, false);
@@ -250,11 +259,11 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         x += rowH * 0.5f;
         const bool one = librarySingleSelection(ctl) >= 0;
         const float aw = rowH * 3.4f;
-        theme::button(c, x, ry, aw, rh, std::string(ui::text(ui::Text::Actions)) + " ...",
+        theme::button(c, x, by, aw, rh, std::string(ui::text(ui::Text::Actions)) + " ...",
                       ctl.menu_open() ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
                       btnState(hoveredAction, pointerDown, ActLibMenuToggle, !one), rh * 0.2f);
-        if (one) hits.push_back({{x, ry, aw, rh}, ActLibMenuToggle});
-        menuAnchor = {x, ry + rh + rowH * 0.1f, rowH * 6.5f, 0.0f};
+        if (one) hits.push_back({{x, by, aw, rh}, ActLibMenuToggle});
+        menuAnchor = {x, by + rh + rowH * 0.1f, rowH * 6.5f, 0.0f};
     }
 
     // ── Grid ────────────────────────────────────────────────────────────────
