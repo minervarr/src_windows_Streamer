@@ -1,5 +1,12 @@
-
-# clangd-ready: compilation database links, cache and workspace config (never versioned)
+# Build output and caches (never committed: clangd-ready writes these at the workspace root)
+build/
+build*/
+out/
+dist/
+*.o
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
 compile_commands.json
-.cache/
 .clangd
+.cache/
