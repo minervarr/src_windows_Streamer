@@ -1920,7 +1920,7 @@ int StreamerApp::run(const Options& opts) {
                 const std::string who = settingsCtl.config().accounts.empty() ? std::string() : settingsCtl.config().accounts.front().email;
                 textOf(canvas).text(region, contentX + theme::textSmall(rowH), cy + rowH * 0.2f, rowH * 0.42f, theme::kText);
                 textOf(canvas).text(truncateToWidth(canvas, who, sideW - rowH * 0.6f, theme::textSmall(rowH), FontStyle::Roman),
-                                    contentX + rowH * 0.3f, cy + rowH * 0.8f, rowH * 0.3f, theme::kDim);
+                                    contentX + theme::gap(rowH), cy + rowH * 0.8f, theme::gap(rowH), theme::kDim);
             }
 
             // Download progress, over every screen rather than only the one it

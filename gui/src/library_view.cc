@@ -34,7 +34,7 @@ struct Grid {
 
 Grid gridFor(const Rect& gridArea, int albumCount, float rowH) {
     Grid g;
-    g.gap = rowH * 0.35f;
+    g.gap = theme::gap(rowH);
     // Tiles want to be big enough for the art to be worth showing, but a wide
     // window should get more of them rather than enormous ones.
     const float wantW = std::max(rowH * 3.6f, 160.0f);
@@ -250,9 +250,9 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         Rect ff = {area.x, ry, wrap ? area.w : std::min(area.w * 0.28f, rowH * 9.0f), rh};
         widgets::drawTextField(c, ff, filterField, true, ui::text(ui::Text::FilterLibrary), theme::kTextField);
         hits.push_back({ff, ActLibFilterClick});
-        const float sw = rowH * (wrap ? 1.9f : 2.3f), g2 = rowH * 0.2f;
+        const float sw = rowH * (wrap ? 1.9f : 2.3f), g2 = theme::gap(rowH);
         float x = wrap ? area.x : ff.x + ff.w + theme::pad(rowH);
-        const float by = wrap ? ry + rh + rowH * 0.3f : ry;
+        const float by = wrap ? ry + rh + theme::gap(rowH) : ry;
         auto b = [&](const char* label, int action, bool active, bool disabled) {
             theme::button(c, x, by, sw, rh, label, active ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
                           btnState(hoveredAction, pointerDown, action, disabled), rh * 0.2f);
@@ -408,14 +408,14 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
                               {ui::Text::CopyPath, ActLibCopyPath, false}, {ui::Text::ReDownload, ActLibRedownload, false},
                               {ui::Text::RemoveFromLibrary, ActLibDeleteSelected, true}};
         const float ih = rowH * 1.0f;
-        Rect menu = {menuAnchor.x, menuAnchor.y, menuAnchor.w, ih * 5 + rowH * 0.3f};
+        Rect menu = {menuAnchor.x, menuAnchor.y, menuAnchor.w, ih * 5 + theme::gap(rowH)};
         hits.insert(hits.begin(), {{area.x, area.y, area.w, area.h}, ActLibMenuToggle});   // behind everything: outside click closes
         textOf(c).occlude(menu.x, menu.y, menu.w, menu.h);
         c.rect(menu.x, menu.y, menu.w, menu.h, theme::kPanel, theme::radius(rowH));
         float my = menu.y + rowH * 0.15f;
         for (const Item& it : items) {
             Rect ir = {menu.x, my, menu.w, ih};
-            if (hoveredAction == it.action) c.rect(ir.x + rowH * 0.1f, ir.y, ir.w - rowH * 0.2f, ir.h, theme::kTrack, rowH * 0.12f);
+            if (hoveredAction == it.action) c.rect(ir.x + rowH * 0.1f, ir.y, ir.w - theme::gap(rowH), ir.h, theme::kTrack, rowH * 0.12f);
             textOf(c).text(ui::text(it.label), ir.x + theme::textBody(rowH), ir.y + ih * 0.28f, rowH * 0.38f,
                            it.danger ? theme::kDanger : theme::kText);
             hits.push_back({ir, it.action});

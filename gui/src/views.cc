@@ -236,7 +236,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActFilterBase + g * 100 ? theme::kTrack : theme::kPanel, ch * 0.25f);
             textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + ch * 0.2f, theme::textSmall(rowH), theme::kAccent);
             hits.push_back({chip, ActFilterBase + g * 100});   // option 0 = Any = removes this filter
-            cx += lw + rowH * 0.2f;
+            cx += lw + theme::gap(rowH);
         }
         if (ctl.active_filter_count() > 0) {
             textOf(c).text(ui::text(ui::Text::Clear), cx + rowH * 0.1f, y + ch * 0.2f, theme::textSmall(rowH), theme::kDim);
@@ -254,16 +254,16 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
     if (ctl.filters_open() && wide) {
         using SC = search::SearchController;
         filterWindow = [&c, &ctl, &hits, hoveredAction, pointer, rowH, filtersRect, area]() {
-            const float labelW = rowH * 2.6f, optH = rowH * 0.85f, gap = rowH * 0.3f;
+            const float labelW = rowH * 2.6f, optH = rowH * 0.85f, gap = theme::gap(rowH);
             const float ww = std::min(area.w, rowH * 24.0f);
             const float wh = rowH * 1.4f + (optH + gap) * SC::FilterGroupCount + rowH * 1.6f;
-            Rect win = {std::max(area.x, filtersRect.x + filtersRect.w - ww), filtersRect.y + filtersRect.h + rowH * 0.2f, ww, wh};
+            Rect win = {std::max(area.x, filtersRect.x + filtersRect.w - ww), filtersRect.y + filtersRect.h + theme::gap(rowH), ww, wh};
             hits.erase(std::remove_if(hits.begin(), hits.end(), [&](const Hit& h2) {
                 return h2.action >= ActTableHeaderBase && h2.action < ActFilterBase && h2.rect.x < win.x + win.w &&
                        h2.rect.x + h2.rect.w > win.x && h2.rect.y < win.y + win.h && h2.rect.y + h2.rect.h > win.y;
             }), hits.end());
             textOf(c).occlude(win.x, win.y, win.w, win.h);
-            c.rect(win.x, win.y, win.w, win.h, theme::kPanel, rowH * 0.3f);
+            c.rect(win.x, win.y, win.w, win.h, theme::kPanel, theme::gap(rowH));
             float fy = win.y + theme::pad(rowH);
             for (int g = 0; g < SC::FilterGroupCount; ++g) {
                 textOf(c).text(SC::filter_group_title(g), win.x + theme::pad(rowH), fy + optH * 0.2f, theme::textSmall(rowH), theme::kDim);
@@ -302,7 +302,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         if (ctl.active_filter_count()) {
             Rect clr = {area.x, y, area.w * 0.18f, rowH * 0.8f};
             theme::button(c, clr.x, clr.y, clr.w, clr.h, "Clear filters", theme::ButtonKind::Secondary,
-                          btnState(hoveredAction, pointer.down, ActClearFilters), rowH * 0.2f);
+                          btnState(hoveredAction, pointer.down, ActClearFilters), theme::gap(rowH));
             hits.push_back({clr, ActClearFilters});
             y += clr.h + pad;
         }
@@ -490,7 +490,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         const float cv = rowH * 0.15f;
         textOf(c).occlude(tableArea.x - cv, tableArea.y - cv, tableArea.w + 2 * cv, tableArea.h + 2 * cv);
         c.rect(tableArea.x - cv, tableArea.y - cv, tableArea.w + 2 * cv, tableArea.h + 2 * cv, theme::kBackground);
-        float ey = tableArea.y + rowH * 0.3f;
+        float ey = tableArea.y + theme::gap(rowH);
         const auto recent = ctl.recent().list();
         if (!recent.empty()) {
             textOf(c).text(ui::text(ui::Text::Recent), tableArea.x, ey, rowH * 0.42f, theme::kDim);
@@ -507,7 +507,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
                 const bool hov = hoveredAction == ActRecentPickBase + i;
                 if (hov) c.rect(row.x, row.y, row.w, row.h, theme::kTrack, rowH * 0.1f);
                 textOf(c).text(truncateToWidth(c, recent[(size_t)i], row.w - rowH * 1.4f, theme::textBody(rowH), FontStyle::Roman),
-                               row.x + rowH * 0.3f, row.y + rowH * 0.2f, rowH * 0.4f, theme::kText);
+                               row.x + theme::gap(rowH), row.y + theme::gap(rowH), rowH * 0.4f, theme::kText);
                 Rect xr = {row.x + row.w - rowH * 0.9f, row.y, rowH * 0.9f, row.h};
                 textOf(c).textCentered("x", xr.x + xr.w * 0.5f, row.y + rowH * 0.2f, theme::textBody(rowH),
                                        hoveredAction == ActRecentRemoveBase + i ? theme::kDanger : theme::kDim);
@@ -585,7 +585,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
                 float popupW = textOf(c).textWidth(raw, popupSize) + popupPad * 2.0f;
                 float popupH = rowH * 1.1f;
                 float px = std::clamp(cell.x, tableArea.x, tableArea.x + tableArea.w - popupW);
-                float riseOffset = (1.0f - t) * rowH * 0.3f;
+                float riseOffset = (1.0f - t) * theme::gap(rowH);
                 // Prefer floating above the cell; flip below when the row is
                 // too close to the table's top edge for that to fit.
                 bool above = (cell.y - popupH - rowH * 0.15f) >= tableArea.y;
@@ -636,7 +636,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
     {
         const char* label = ui::text(ui::Text::SelectAll);
         const float lw = textOf(c).textWidth(label, theme::textSmall(rowH));
-        Rect sr = {ix + iw - lw - rowH * 0.2f, py - rowH * 0.05f, lw + rowH * 0.4f, rowH * 0.6f};
+        Rect sr = {ix + iw - lw - theme::gap(rowH), py - rowH * 0.05f, lw + rowH * 0.4f, rowH * 0.6f};
         textOf(c).text(label, sr.x + rowH * 0.2f, py + rowH * 0.1f, theme::textSmall(rowH),
                        hoveredAction == ActSelectAll ? theme::kText : theme::kAccent);
         hits.push_back({sr, ActSelectAll});
@@ -672,7 +672,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             std::string t = ln.item.title;
             if (!ln.item.artist.empty()) t += " \xE2\x80\x94 " + ln.item.artist;
             textOf(c).text(truncateToWidth(c, t, iw - rowH * 1.6f, theme::textSmall(rowH), FontStyle::Roman),
-                           lr.x + rowH * 0.1f, lr.y + lineH * 0.2f, rowH * 0.3f, theme::kText);
+                           lr.x + rowH * 0.1f, lr.y + lineH * 0.2f, theme::gap(rowH), theme::kText);
             if (ln.est_bytes)
                 textOf(c).text(presenter::format_bytes(ln.est_bytes), lr.x + lr.w - rowH * 1.4f, lr.y + lineH * 0.22f,
                                rowH * 0.28f, theme::kDim);
@@ -701,7 +701,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
     theme::button(c, dlRect.x, dlRect.y, dlRect.w, dlRect.h,
                   sum.items ? ui::fmt(ui::Text::DownloadN, sum.items) : std::string(ui::text(ui::Text::DownloadBtn)),
                   theme::ButtonKind::Primary, btnState(hoveredAction, pointer.down, ActDownloadSelected, dlDisabled),
-                  rowH * 0.2f);
+                  theme::gap(rowH));
     hits.push_back({dlRect, ActDownloadSelected});
     Rect clr = {ix, panel.y + panel.h - rowH * 0.8f, iw, rowH * 0.6f};
     if (sum.items) {
@@ -754,7 +754,7 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
                     const widgets::TextFieldState fields[FieldCount], int focusedField,
                     int accountListHover, int hoveredAction, bool pointerDown, float rowH,
                     float scrollPx, std::vector<Hit>& hits) {
-    float pad = rowH * 0.3f;
+    float pad = theme::gap(rowH);
     c.setClip(area.x, area.y, area.w, area.h);
     float y = area.y - scrollPx;
     // Two columns side by side need width for two columns. Upright on a
@@ -787,7 +787,7 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         widgets::ScrollListStyle listStyle = theme::kScrollList;
         listStyle.background = {0, 0, 0, 0};
         listStyle.radius = theme::radius(rowH);
-        Rect listInner = {listArea.x + rowH * 0.1f, listArea.y + rowH * 0.1f, listArea.w - rowH * 0.2f, listArea.h - rowH * 0.2f};
+        Rect listInner = {listArea.x + rowH * 0.1f, listArea.y + rowH * 0.1f, listArea.w - theme::gap(rowH), listArea.h - theme::gap(rowH)};
         auto rows = widgets::drawScrollList(c, listInner, labels, ctl.current_account_index(),
                                             0.0f, rowH, accountListHover, widgets::kTextFree, listStyle);
         for (auto& lr : rows) hits.push_back({lr.rect, ActAccountListBase + lr.index});
@@ -797,10 +797,10 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         Rect delRect = {leftCol.x + leftCol.w * 0.52f, ly, leftCol.w * 0.48f, rowH};
         theme::button(c, addRect.x, addRect.y, addRect.w, addRect.h, "Add Account",
                      theme::ButtonKind::Secondary, btnState(hoveredAction, pointerDown, ActAddAccount),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         theme::button(c, delRect.x, delRect.y, delRect.w, delRect.h, "Remove",
                      theme::ButtonKind::Danger, btnState(hoveredAction, pointerDown, ActRemoveAccount),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         hits.push_back({addRect, ActAddAccount});
         hits.push_back({delRect, ActRemoveAccount});
         ly += rowH + pad * 1.5f;
@@ -830,10 +830,10 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         Rect loginRect = {row.x + leftCol.w * 0.52f, row.y, leftCol.w * 0.48f, rowH};
         theme::button(c, pwRect.x, pwRect.y, pwRect.w, pwRect.h, "Login with e-mail",
                      theme::ButtonKind::Primary, btnState(hoveredAction, pointerDown, ActLoginWithPassword),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         theme::button(c, loginRect.x, loginRect.y, loginRect.w, loginRect.h, "Login with Token",
                      theme::ButtonKind::Secondary, btnState(hoveredAction, pointerDown, ActLoginWithToken),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         hits.push_back({pwRect, ActLoginWithPassword});
         hits.push_back({loginRect, ActLoginWithToken});
         row.y += rowH * 1.3f;
@@ -842,10 +842,10 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         Rect impRect = {row.x + leftCol.w * 0.52f, row.y, leftCol.w * 0.48f, rowH};
         theme::button(c, expRect.x, expRect.y, expRect.w, expRect.h, "Export Accounts",
                      theme::ButtonKind::Secondary, btnState(hoveredAction, pointerDown, ActExportAccounts),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         theme::button(c, impRect.x, impRect.y, impRect.w, impRect.h, "Import Accounts",
                      theme::ButtonKind::Secondary, btnState(hoveredAction, pointerDown, ActImportAccounts),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         hits.push_back({expRect, ActExportAccounts});
         hits.push_back({impRect, ActImportAccounts});
         // The form rows advance a local `row`, not `ly`; hand the real bottom
@@ -893,7 +893,7 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         Rect browseRect = {dirRow.x, dirRow.y + rowH * 1.15f, rightCol.w * 0.3f, rowH};
         theme::button(c, browseRect.x, browseRect.y, browseRect.w, browseRect.h, "Browse...",
                      theme::ButtonKind::Secondary, btnState(hoveredAction, pointerDown, ActBrowseDownloadDir),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         hits.push_back({browseRect, ActBrowseDownloadDir});
         ry += rowH * 2.45f;
 
@@ -908,7 +908,7 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         theme::button(c, saveRect.x, saveRect.y, saveRect.w, saveRect.h,
                      ctl.dirty() ? "Save*" : "Save", theme::ButtonKind::Primary,
                      btnState(hoveredAction, pointerDown, ActSettingsSave, !ctl.dirty()),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         hits.push_back({saveRect, ActSettingsSave});
         ry += rowH * 1.6f;
 
@@ -933,15 +933,15 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         theme::button(c, bkRect.x, bkRect.y, bkRect.w, bkRect.h, "Back Up",
                      theme::ButtonKind::Primary,
                      btnState(hoveredAction, pointerDown, ActBackupLibrary, busy),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         theme::button(c, rsRect.x, rsRect.y, rsRect.w, rsRect.h, "Restore",
                      theme::ButtonKind::Secondary,
                      btnState(hoveredAction, pointerDown, ActRestoreBackup, busy),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         theme::button(c, rdRect.x, rdRect.y, rdRect.w, rdRect.h, "Name List",
                      theme::ButtonKind::Secondary,
                      btnState(hoveredAction, pointerDown, ActReadableList, busy),
-                     rowH * 0.2f);
+                     theme::gap(rowH));
         // A job in flight owns the whole section: no hits, so a second click
         // cannot start a competing backup.
         if (!busy) {

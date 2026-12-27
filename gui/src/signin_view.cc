@@ -31,7 +31,7 @@ void draw_signin(Canvas& c, const Rect& area, const widgets::TextFieldState fiel
     Rect er = {x, y, w, fh};
     widgets::drawTextField(c, er, fields[FieldEmail], focusedField == FieldEmail, ui::text(ui::Text::Email), theme::kTextField);
     hits.push_back({er, ActFieldFocusBase + FieldEmail});
-    y += fh + rowH * 0.3f;
+    y += fh + theme::gap(rowH);
     Rect pr = {x, y, w, fh};
     widgets::drawTextField(c, pr, maskedCopy(fields[FieldPassword]), focusedField == FieldPassword,
                            ui::text(ui::Text::Password), theme::kTextField);

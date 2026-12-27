@@ -76,7 +76,7 @@ void draw_downloads(Canvas& c, const Rect& area, const presenter::QueueSnapshot&
             c.rect(tx, y + rh * 0.72f, (area.w - rowH * 7.6f) * f, rowH * 0.12f, theme::kAccent, rowH * 0.06f);
         } else if (j.status == JobStatus::Failed && !j.error.empty()) {
             textOf(c).text(truncateToWidth(c, j.error, area.w - rowH * 7.6f, theme::textSmall(rowH), FontStyle::Roman), tx,
-                           y + rh * 0.6f, rowH * 0.3f, theme::kDanger);
+                           y + rh * 0.6f, theme::gap(rowH), theme::kDanger);
         }
         if (j.status == JobStatus::Failed || j.status == JobStatus::Done) {
             const bool retry = j.status == JobStatus::Failed;

@@ -42,7 +42,7 @@ std::vector<widgets::TableRow> drawApaTable(Canvas& c, const Rect& area, const s
         const float lw = textOf(c).textWidthStyled(label, size, FontStyle::Bold);
         const bool numeric = apaIsNumeric(label);
         const bool sorted = static_cast<int>(i) == sortColumn;
-        const float glyph = sorted ? rowH * 0.3f : 0.0f;
+        const float glyph = sorted ? theme::gap(rowH) : 0.0f;
         float tx = numeric ? r.x + r.w - pad - lw - glyph : r.x + pad;
         textOf(c).textStyled(truncateToWidth(c, label, r.w - pad * 2 - glyph, size, FontStyle::Bold), tx,
                              r.y + (r.h - size) * 0.5f, size, hoverHeaderCol == static_cast<int>(i) ? theme::kAccent : theme::kText,
@@ -88,7 +88,7 @@ std::vector<widgets::TableRow> drawApaTable(Canvas& c, const Rect& area, const s
     }
     // Rule under the last row (or at the bottom of the viewport when the list continues).
     const bool more = (rowCount * rowH - scrollPx) > body.h + 0.5f;
-    const float endY = more ? body.y + body.h : std::max(lastBottom, body.y + rowH * 0.2f);
+    const float endY = more ? body.y + body.h : std::max(lastBottom, body.y + theme::gap(rowH));
     c.rect(area.x, endY - rule * 0.5f, area.w, rule * 1.5f, theme::kText);
     return visible;
 }
