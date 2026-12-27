@@ -1,4 +1,5 @@
 #include "library_view.hh"
+#include "ui_text.hh"
 #include "theme.hh"
 
 #include "art_texture.hh"
@@ -47,7 +48,7 @@ Grid gridFor(const Rect& gridArea, int albumCount, float rowH) {
 // The grid occupies everything below the header block; both draw_library and
 // libraryContentHeight need the same split.
 Rect gridAreaFor(const Rect& area, float rowH) {
-    const float headerH = rowH * 2.6f;
+    const float headerH = rowH * 4.2f;
     return {area.x, area.y + headerH, area.w, std::max(0.0f, area.h - headerH - rowH * 1.4f)};
 }
 
@@ -168,6 +169,13 @@ TextureHandle CoverCache::get(const std::string& albumId, const std::string& pat
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
 
+int librarySingleSelection(const libmgr::LibraryController& ctl) {
+    if (ctl.selection_count() != 1) return -1;
+    for (size_t i = 0; i < ctl.albums().size(); ++i)
+        if (ctl.is_selected(static_cast<int>(i))) return static_cast<int>(i);
+    return -1;
+}
+
 float libraryContentHeight(const Rect& area, int albumCount, float rowH) {
     return gridFor(gridAreaFor(area, rowH), albumCount, rowH).contentH;
 }
@@ -175,8 +183,10 @@ float libraryContentHeight(const Rect& area, int albumCount, float rowH) {
 void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& ctl,
                   CoverCache& covers, float scrollPx, float rowH,
                   int hoveredAction, bool pointerDown,
+                  const widgets::TextFieldState& filterField,
                   std::vector<Hit>& hits) {
     const auto& albums = ctl.albums();
+    const std::vector<int> vis = ctl.visible();
     const size_t selected = ctl.selection_count();
     const bool modal = ctl.delete_pending();
 
@@ -219,11 +229,45 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         bx += btnW + btnGap;
     }
 
+    // ── Second row: filter, sort, and what to do with the one selected album ─────
+    {
+        const float ry = area.y + rowH * 2.5f, rh = rowH * 1.0f;
+        Rect ff = {area.x, ry, std::min(area.w * 0.28f, rowH * 9.0f), rh};
+        widgets::drawTextField(c, ff, filterField, true, ui::text(ui::Text::FilterLibrary), theme::kTextField);
+        hits.push_back({ff, ActLibFilterClick});
+        const float sw = rowH * 2.3f, g2 = rowH * 0.2f;
+        float x = ff.x + ff.w + rowH * 0.5f;
+        auto b = [&](const char* label, int action, bool active, bool disabled) {
+            theme::button(c, x, ry, sw, rh, label, active ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
+                          btnState(hoveredAction, pointerDown, action, disabled), rh * 0.2f);
+            if (!disabled) hits.push_back({{x, ry, sw, rh}, action});
+            x += sw + g2;
+        };
+        b(ui::text(ui::Text::ColTitle), ActLibSortTitle, ctl.sort_column() == libmgr::LibraryController::SortBy::Title, false);
+        b(ui::text(ui::Text::ColArtist), ActLibSortArtist, ctl.sort_column() == libmgr::LibraryController::SortBy::Artist, false);
+        b(ui::text(ui::Text::ColSize), ActLibSortSize, ctl.sort_column() == libmgr::LibraryController::SortBy::Size, false);
+        x += rowH * 0.5f;
+        const bool one = librarySingleSelection(ctl) >= 0;
+        const float aw = rowH * 3.2f;
+        auto a = [&](const char* label, int action) {
+            theme::button(c, x, ry, aw, rh, label, theme::ButtonKind::Secondary,
+                          btnState(hoveredAction, pointerDown, action, !one), rh * 0.2f);
+            if (one) hits.push_back({{x, ry, aw, rh}, action});
+            x += aw + g2;
+        };
+        a(ui::text(ui::Text::OpenFolder), ActLibOpenFolder);
+        a(ui::text(ui::Text::PlayInDefaultApp), ActLibPlay);
+        a(ui::text(ui::Text::CopyPath), ActLibCopyPath);
+        a(ui::text(ui::Text::ReDownload), ActLibRedownload);
+    }
+
     // ── Grid ────────────────────────────────────────────────────────────────
     const Rect grid = gridAreaFor(area, rowH);
-    const Grid g = gridFor(grid, static_cast<int>(albums.size()), rowH);
+    const Grid g = gridFor(grid, static_cast<int>(vis.size()), rowH);
 
-    if (albums.empty()) {
+    if (vis.empty() && !albums.empty()) {
+        textOf(c).textCentered("\xE2\x80\x94", grid.x + grid.w * 0.5f, grid.y + grid.h * 0.35f, rowH * 0.45f, theme::kDim);
+    } else if (albums.empty()) {
         const char* msg = ctl.catalog_lost()
             ? "The catalog is missing but albums are on disk — run `streamer library scan`"
             : "Nothing downloaded yet";
@@ -233,9 +277,10 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         c.setClip(grid.x, grid.y, grid.w, grid.h);
         const int coverPx = std::max(64, static_cast<int>(g.tileW));
 
-        for (size_t i = 0; i < albums.size(); i++) {
-            const int row = static_cast<int>(i) / g.columns;
-            const int col = static_cast<int>(i) % g.columns;
+        for (size_t k = 0; k < vis.size(); k++) {
+            const size_t i = static_cast<size_t>(vis[k]);
+            const int row = static_cast<int>(k) / g.columns;
+            const int col = static_cast<int>(k) % g.columns;
             const float tx = grid.x + col * (g.tileW + g.gap);
             const float ty = grid.y + row * (g.tileH + g.gap) - scrollPx;
 

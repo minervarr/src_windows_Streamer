@@ -1,4 +1,6 @@
 #include "views.hh"
+#include "ui_text.hh"
+#include "selection_summary.hh"
 #include "theme.hh"
 
 #include "animated_float.hh"
@@ -65,6 +67,10 @@ std::vector<widgets::TableColumn> searchTableColumnsFor(float widthPx) {
 }
 
 namespace {
+
+const ui::Text kExamples[] = {ui::Text::ExampleThreeMin, ui::Text::ExampleMoreThanFive, ui::Text::ExampleSince2010,
+                              ui::Text::ExampleHires, ui::Text::ExampleNoExplicit, ui::Text::ExampleBetween};
+constexpr int kExampleCount = 6;
 
 // The table draws cells with no shrink (nominal size) and real ellipsis —
 // "cut until the column width" rather than shrinking text down, matching
@@ -145,15 +151,21 @@ bool cellIsTruncated(Canvas& c, const std::string& raw, float cellW, float rowH)
 // SearchController::SortColumn without duplicating the table's column layout.
 search::SortColumn sortColumnForTableIndex(int col) { return sortColumnForIndex(col); }
 
-void draw_search(Canvas& c, const Rect& area, const search::SearchController& ctl,
+void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController& ctl,
                  const widgets::TextFieldState& queryField, bool queryFocused,
                  int typePickerIndex, float tableScrollPx, float rowH,
                  int hoverRow, int hoverHeaderCol, int hoveredAction,
                  const PointerState& pointer, float dtSeconds,
                  TableInteraction& table,
                  const std::vector<std::string_view>& countryOptions,
-                 int countryPickerIndex,
+                 int countryPickerIndex, const std::string& quality,
                  std::vector<Hit>& hits) {
+    // Wide windows keep the selection in a panel on the right (what is picked, how long, how big, and the Download
+    // button); narrow ones keep the bottom bar. The same rule on every platform: it asks the window, not the OS.
+    const bool wide = fullArea.w >= rowH * 28.0f;
+    const float panelW = wide ? std::clamp(fullArea.w * 0.27f, rowH * 7.0f, rowH * 9.5f) : 0.0f;
+    const float panelGap = wide ? rowH * 0.4f : 0.0f;
+    const Rect area = {fullArea.x, fullArea.y, fullArea.w - panelW - panelGap, fullArea.h};
     float pad = area.h * 0.015f;
     float y = area.y;
 
@@ -407,6 +419,54 @@ void draw_search(Canvas& c, const Rect& area, const search::SearchController& ct
             }
         }
     }
+    // ── Nothing searched yet: recent searches and things you can just say ────
+    if (ctl.results().empty() && ctl.last_error().empty()) {
+        textOf(c).occlude(tableArea.x, tableArea.y, tableArea.w, tableArea.h);
+        c.rect(tableArea.x, tableArea.y, tableArea.w, tableArea.h, theme::kBackground);
+        float ey = tableArea.y + rowH * 0.3f;
+        const auto recent = ctl.recent().list();
+        if (!recent.empty()) {
+            textOf(c).text(ui::text(ui::Text::Recent), tableArea.x, ey, rowH * 0.42f, theme::kDim);
+            const char* clr = ui::text(ui::Text::Clear);
+            const float cw = textOf(c).textWidth(clr, rowH * 0.32f);
+            Rect cr = {tableArea.x + tableArea.w - cw - rowH * 0.4f, ey - rowH * 0.1f, cw + rowH * 0.4f, rowH * 0.6f};
+            textOf(c).text(clr, cr.x + rowH * 0.2f, ey, rowH * 0.32f,
+                           hoveredAction == ActRecentClear ? theme::kText : theme::kAccent);
+            hits.push_back({cr, ActRecentClear});
+            ey += rowH * 0.8f;
+            const int shown = std::min<int>(8, (int)recent.size());
+            for (int i = 0; i < shown; ++i) {
+                Rect row = {tableArea.x, ey, tableArea.w, rowH * 0.8f};
+                const bool hov = hoveredAction == ActRecentPickBase + i;
+                if (hov) c.rect(row.x, row.y, row.w, row.h, theme::kTrack, rowH * 0.1f);
+                textOf(c).text(truncateToWidth(c, recent[(size_t)i], row.w - rowH * 1.4f, rowH * 0.4f, FontStyle::Roman),
+                               row.x + rowH * 0.3f, row.y + rowH * 0.2f, rowH * 0.4f, theme::kText);
+                Rect xr = {row.x + row.w - rowH * 0.9f, row.y, rowH * 0.9f, row.h};
+                textOf(c).textCentered("x", xr.x + xr.w * 0.5f, row.y + rowH * 0.2f, rowH * 0.4f,
+                                       hoveredAction == ActRecentRemoveBase + i ? theme::kDanger : theme::kDim);
+                hits.push_back({xr, ActRecentRemoveBase + i});     // pushed first: wins over the row under it
+                hits.push_back({row, ActRecentPickBase + i});
+                ey += rowH * 0.85f;
+            }
+            ey += rowH * 0.4f;
+        }
+        textOf(c).text(ui::text(ui::Text::YouCanJustSayIt), tableArea.x, ey, rowH * 0.42f, theme::kDim);
+        ey += rowH * 0.7f;
+        textOf(c).text(ui::text(ui::Text::NamesJustWork) + std::string("  miles davis  \xC2\xB7  AC/DC  \xC2\xB7  Jay-Z  \xC2\xB7  beyonce"),
+                       tableArea.x, ey, rowH * 0.32f, theme::kDim);
+        ey += rowH * 0.7f;
+        float cx = tableArea.x;
+        for (int i = 0; i < kExampleCount; ++i) {
+            const char* label = ui::text(kExamples[i]);
+            const float lw = textOf(c).textWidth(label, rowH * 0.36f) + rowH * 0.7f;
+            if (cx + lw > tableArea.x + tableArea.w) { cx = tableArea.x; ey += rowH * 0.8f; }
+            Rect chip = {cx, ey, lw, rowH * 0.7f};
+            c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActExampleBase + i ? theme::kTrack : theme::kPanel, chip.h * 0.5f);
+            textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + rowH * 0.17f, rowH * 0.36f, theme::kText);
+            hits.push_back({chip, ActExampleBase + i});
+            cx += lw + rowH * 0.25f;
+        }
+    }
     // Rows already on disk (see SearchController::refresh_downloaded) get a
     // dim overlay, same tone as disabled buttons (theme.hh), and are left out
     // of `hits` so a click can't select them — this is the primary guard;
@@ -486,19 +546,104 @@ void draw_search(Canvas& c, const Rect& area, const search::SearchController& ct
         }
     }
 
-    // ── Bottom bar: selection count + download button ──────────────────────
-    // Anchored to the bottom of the area, not to wherever the table happened
-    // to end. They are the same place whenever the table has room; when it
-    // does not — landscape on a phone with the keyboard up — following the
-    // table put this button on top of the column headers.
-    Rect dlRect = {area.x, area.y + area.h - bottomBarH, area.w * 0.2f, bottomBarH};
-    bool dlDisabled = ctl.selected().empty();
+    if (!wide) {
+        // ── Bottom bar: selection count + download button ──────────────────
+        // Anchored to the bottom of the area, not to wherever the table happened to end: when the table has no room
+        // (landscape on a phone with the keyboard up) following it put this button on top of the column headers.
+        Rect dlRect = {area.x, area.y + area.h - bottomBarH, area.w * 0.2f, bottomBarH};
+        bool dlDisabled = ctl.selected().empty();
+        theme::button(c, dlRect.x, dlRect.y, dlRect.w, dlRect.h,
+                     "Download (" + std::to_string(ctl.selected().size()) + ")",
+                     theme::ButtonKind::Primary,
+                     btnState(hoveredAction, pointer.down, ActDownloadSelected, dlDisabled),
+                     bottomBarH * 0.2f);
+        hits.push_back({dlRect, ActDownloadSelected});
+        return;
+    }
+
+    // ── Selection panel (right) ─────────────────────────────────────────────
+    const Rect panel = {fullArea.x + fullArea.w - panelW, fullArea.y, panelW, fullArea.h};
+    c.rect(panel.x, panel.y, panel.w, panel.h, theme::kPanel, rowH * 0.2f);
+    const float ix = panel.x + rowH * 0.4f, iw = panel.w - rowH * 0.8f;
+    float py = panel.y + rowH * 0.4f;
+    const auto sum = ctl.selection_summary(quality);
+    textOf(c).text(ui::text(ui::Text::YourSelection), ix, py, rowH * 0.5f, theme::kText);
+    {
+        const char* label = ui::text(ui::Text::SelectAll);
+        const float lw = textOf(c).textWidth(label, rowH * 0.3f);
+        Rect sr = {ix + iw - lw - rowH * 0.2f, py - rowH * 0.05f, lw + rowH * 0.4f, rowH * 0.6f};
+        textOf(c).text(label, sr.x + rowH * 0.2f, py + rowH * 0.1f, rowH * 0.3f,
+                       hoveredAction == ActSelectAll ? theme::kText : theme::kAccent);
+        hits.push_back({sr, ActSelectAll});
+    }
+    py += rowH * 0.8f;
+    if (sum.items == 0) {
+        textOf(c).text(ui::text(ui::Text::SpaceToSelect), ix, py, rowH * 0.34f, theme::kDim);
+    } else {
+        textOf(c).text(ui::fmt(ui::Text::SelectedN, sum.items), ix, py, rowH * 0.4f, theme::kAccent);
+        py += rowH * 0.6f;
+        std::string kinds;
+        auto add = [&](const char* type, int n) {
+            if (!n) return;
+            if (!kinds.empty()) kinds += " \xC2\xB7 ";
+            kinds += ui::count_kind(type, n);
+        };
+        add("album", sum.albums); add("track", sum.tracks); add("artist", sum.artists); add("playlist", sum.playlists);
+        textOf(c).text(kinds, ix, py, rowH * 0.32f, theme::kDim);
+        py += rowH * 0.55f;
+        const std::string total = std::string(ui::text(ui::Text::Total)) + "  " + presenter::format_total_time(sum.total_seconds) +
+                                  "  \xC2\xB7  " + (sum.partial ? "\xE2\x89\x88 " : "") + presenter::format_bytes(sum.est_bytes);
+        textOf(c).text(total, ix, py, rowH * 0.34f, theme::kText);
+        py += rowH * 0.7f;
+        // One line per item; a click removes it. Only as many as fit above the controls.
+        const float controlsH = rowH * 4.0f;
+        const float lineH = rowH * 0.62f;
+        const int fit = std::max(0, (int)((panel.y + panel.h - controlsH - py) / lineH));
+        for (int i = 0; i < (int)sum.lines.size() && i < fit; ++i) {
+            const auto& ln = sum.lines[(size_t)i];
+            Rect lr = {ix, py, iw, lineH};
+            const bool hov = hoveredAction == ActRemoveSelectedBase + i;
+            if (hov) c.rect(lr.x, lr.y, lr.w, lr.h, theme::kTrack, rowH * 0.1f);
+            std::string t = ln.item.title;
+            if (!ln.item.artist.empty()) t += " \xE2\x80\x94 " + ln.item.artist;
+            textOf(c).text(truncateToWidth(c, t, iw - rowH * 1.6f, rowH * 0.3f, FontStyle::Roman),
+                           lr.x + rowH * 0.1f, lr.y + lineH * 0.2f, rowH * 0.3f, theme::kText);
+            if (ln.est_bytes)
+                textOf(c).text(presenter::format_bytes(ln.est_bytes), lr.x + lr.w - rowH * 1.4f, lr.y + lineH * 0.22f,
+                               rowH * 0.28f, theme::kDim);
+            hits.push_back({lr, ActRemoveSelectedBase + i});
+            py += lineH;
+        }
+        if ((int)sum.lines.size() > fit)
+            textOf(c).text("+" + std::to_string((int)sum.lines.size() - fit), ix, py, rowH * 0.3f, theme::kDim);
+    }
+    // Controls pinned to the bottom of the panel.
+    {
+        static const char* const kNames[] = {"MP3", "FLAC", "HI", "ULTRA"};
+        static const char* const kVals[] = {"mp3", "flac", "flac-hi", "flac-ultra"};
+        const float qy = panel.y + panel.h - rowH * 3.5f, qh = rowH * 0.8f, gap = rowH * 0.12f;
+        const float qw = (iw - gap * 3.0f) / 4.0f;
+        for (int i = 0; i < 4; ++i) {
+            Rect qr = {ix + i * (qw + gap), qy, qw, qh};
+            const bool on = quality == kVals[i];
+            theme::button(c, qr.x, qr.y, qr.w, qr.h, kNames[i], on ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
+                          btnState(hoveredAction, pointer.down, ActQualityPanelBase + i), qh * 0.2f);
+            hits.push_back({qr, ActQualityPanelBase + i});
+        }
+    }
+    Rect dlRect = {ix, panel.y + panel.h - rowH * 2.3f, iw, rowH * 1.4f};
+    const bool dlDisabled = sum.items == 0;
     theme::button(c, dlRect.x, dlRect.y, dlRect.w, dlRect.h,
-                 "Download (" + std::to_string(ctl.selected().size()) + ")",
-                 theme::ButtonKind::Primary,
-                 btnState(hoveredAction, pointer.down, ActDownloadSelected, dlDisabled),
-                 bottomBarH * 0.2f);
+                  sum.items ? ui::fmt(ui::Text::DownloadN, sum.items) : std::string(ui::text(ui::Text::DownloadBtn)),
+                  theme::ButtonKind::Primary, btnState(hoveredAction, pointer.down, ActDownloadSelected, dlDisabled),
+                  rowH * 0.2f);
     hits.push_back({dlRect, ActDownloadSelected});
+    Rect clr = {ix, panel.y + panel.h - rowH * 0.8f, iw, rowH * 0.6f};
+    if (sum.items) {
+        textOf(c).textCentered(ui::text(ui::Text::Clear), clr.x + clr.w * 0.5f, clr.y + clr.h * 0.15f, rowH * 0.32f,
+                               hoveredAction == ActClearSelection ? theme::kText : theme::kDim);
+        hits.push_back({clr, ActClearSelection});
+    }
 }
 
 namespace {

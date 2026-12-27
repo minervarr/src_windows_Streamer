@@ -60,6 +60,7 @@ set(_gui_sources
     src/streamer_app.cc
     src/fonts.cc
     src/library_view.cc
+    src/downloads_view.cc
     src/views.cc
     ${_gui_host_sources}
 )

@@ -59,6 +59,8 @@ enum Action : int {
     ActQueryFieldClick,
     ActToggleFilters,
     ActClearFilters,
+    ActClearSelection,
+    ActSelectAll,
     ActTypePickerBase = 100,      // + index (0..5: Smart/Albums/Tracks/Artists/Playlists/All)
     ActTableHeaderBase = 200,     // + column index
     ActTableRowBase    = 300,     // + row index (toggles selection)
@@ -68,6 +70,12 @@ enum Action : int {
     // + group * 100 + option, for the button filters (SearchController::FilterGroup). Above any table row index (a
     // search returns at most a few hundred rows) and below the country picker.
     ActFilterBase = 50000,
+    ActRecentPickBase = 70000,       // + index into the recent searches
+    ActRecentRemoveBase = 71000,     // + index
+    ActRecentClear = 72000,
+    ActExampleBase = 73000,          // + index into the example chips
+    ActQualityPanelBase = 74000,     // + quality index (mp3/flac/flac-hi/flac-ultra)
+    ActRemoveSelectedBase = 60000,   // + index into the selection summary's lines
     ActCountryPickerBase = 100000,
 };
 
@@ -143,14 +151,14 @@ search::SortColumn sortColumnForTableIndex(int col);
 // They are caller-supplied rather than a constant like kTypePickerOptions
 // because they come from config.toml, which changes while the app runs.
 // Passing an empty list hides the picker — one account needs no region choice.
-void draw_search(Canvas& c, const Rect& area, const search::SearchController& ctl,
+void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController& ctl,
                  const widgets::TextFieldState& queryField, bool queryFocused,
                  int typePickerIndex, float tableScrollPx, float rowH,
                  int hoverRow, int hoverHeaderCol, int hoveredAction,
                  const PointerState& pointer, float dtSeconds,
                  TableInteraction& table,
                  const std::vector<std::string_view>& countryOptions,
-                 int countryPickerIndex,
+                 int countryPickerIndex, const std::string& quality,
                  std::vector<Hit>& hits);
 
 constexpr std::string_view kQualityOptions[] = {"MP3", "FLAC", "FLAC-HI", "FLAC-ULTRA"};

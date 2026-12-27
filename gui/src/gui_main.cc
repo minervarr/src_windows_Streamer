@@ -26,6 +26,11 @@
 #include "ui_orientation.hh"  // app_shell: the ONE portrait/landscape rule
 #include "theme.hh"
 #include "views.hh"
+#include "downloads_view.hh"
+#include "download_queue.hh"
+#include "app_actions.hh"
+#include "ui_actions.hh"
+#include "ui_text.hh"
 
 #include "canvas.hh"
 #include "frame_input.hh"
@@ -858,107 +863,6 @@ std::string previewCell(int row, int col) {
 // So the mutex is private and `update()` is the only way in. Locking it by
 // hand no longer compiles, which is the point: this cannot be got wrong again
 // by forgetting, only by deliberately adding a second path.
-class DownloadUi {
-public:
-    dl::Progress p;
-    bool active = false;
-    int queueDone = 0, queueTotal = 0;  // position within a multi-album batch
-    std::string note;                   // the last thing that went wrong
-
-    // Set once by run(), before anything can start a download. Atomic because
-    // the download threads read it while the UI thread wrote it.
-    std::atomic<Host*> host{nullptr};
-
-    // Mutate under the lock, then ring the doorbell. Safe from any thread.
-    template <class Fn>
-    void update(Fn&& fn) {
-        {
-            std::lock_guard<std::mutex> lk(m_);
-            fn();
-        }
-        // OUTSIDE the lock: postAppEvent writes an eventfd, and doing that
-        // while holding a mutex the UI thread is about to want turns a
-        // wake-up into a stall.
-        if (Host* h = host.load(std::memory_order_relaxed)) h->postAppEvent(0);
-    }
-
-    // One consistent copy for the frame about to be drawn — never field by
-    // field, or the percentage and the "finished" flag could come from either
-    // side of the same update.
-    struct Snapshot {
-        dl::Progress p;
-        bool active = false;
-        int queueDone = 0, queueTotal = 0;
-        std::string note;
-        bool done = false;   // finished, and there was something to finish
-    };
-    Snapshot read() const {
-        std::lock_guard<std::mutex> lk(m_);
-        Snapshot s;
-        s.p = p; s.active = active;
-        s.queueDone = queueDone; s.queueTotal = queueTotal; s.note = note;
-        s.done = !active && queueTotal > 0;
-        return s;
-    }
-
-private:
-    mutable std::mutex m_;
-};
-DownloadUi g_dl;
-
-void download_async(account::Pool* pool, const account::Selector& sel,
-                    std::string quality, std::string download_dir,
-                    int concurrency, std::vector<std::string> ids) {
-    if (concurrency < 1) concurrency = 1;
-    g_dl.update([&] {
-        g_dl.active     = true;
-        g_dl.queueDone  = 0;
-        g_dl.queueTotal = (int)ids.size();
-        g_dl.note.clear();
-        g_dl.p = dl::Progress{};
-        g_dl.p.label = "Starting ...";
-    });
-    std::thread([pool, sel, quality, download_dir, concurrency, ids]() {
-        for (int idx : pool->candidates(sel)) {
-            auto svc = pool->acquire(idx);
-            if (!svc.ok()) {
-                account::Failure f = account::classify(svc.error());
-                pool->record_fail(idx, f, svc.error().message);
-                std::fprintf(stderr, "[download] %s\n", svc.error().message.c_str());
-                g_dl.update([&] { g_dl.note = svc.error().message; });
-                if (!account::should_failover(f)) {
-                    g_dl.update([&] { g_dl.active = false; });
-                    return;
-                }
-                continue;
-            }
-            pool->record_ok(idx);
-            // The country tier the files land under must be the account that
-            // actually fetched them (<root>/<country>/<album>/…), or the
-            // library catalog would record a region the bytes never came from.
-            const std::string country = pool->config().accounts[idx].country;
-            for (auto& id : ids) {
-                bool ok = dl::run(*svc.value(), id, quality, download_dir, country,
-                                  concurrency, true, true);
-                std::fprintf(stderr, "[download] %s (%s): %s\n", id.c_str(),
-                             country.c_str(), ok ? "done" : "failed");
-                g_dl.update([&] {
-                    ++g_dl.queueDone;
-                    if (!ok) g_dl.note = "Failed: " + id;
-                });
-            }
-            // The end of the run, and the update that used to be missed: the
-            // last progress callback drew 99% and nothing woke the loop again.
-            g_dl.update([&] { g_dl.active = false; });
-            return;
-        }
-        std::fprintf(stderr, "[download] no account could authenticate\n");
-        g_dl.update([&] {
-            g_dl.active = false;
-            g_dl.note = "No account could authenticate";
-        });
-    }).detach();
-}
 
 } // namespace
 
@@ -1153,6 +1057,7 @@ int StreamerApp::run(const Options& opts) {
     // one that eventually arrives can be replaced later.
     gui::CoverCache coverCache(nullptr);
     float libraryScrollPx = 0.0f;
+    widgets::TextFieldState libraryFilter;   // the text the library is filtered by
     // Settings scrolls only when it has to (stacked on a narrow screen); on a
     // desktop window the content fits and the clamp below pins this at 0.
     float settingsScrollPx = 0.0f;
@@ -1160,9 +1065,9 @@ int StreamerApp::run(const Options& opts) {
     float lastSettingsAreaH = 0.0f;  // and the height it had to fit into
     bool libraryLoaded = false;
 
-    enum class Screen { Search, Settings, Library };
+    enum class Screen { Search, Settings, Library, Downloads };
     Screen activeScreen = start_settings ? Screen::Settings : Screen::Search;
-    constexpr int kActNavSearch = 9000, kActNavSettings = 9001, kActNavLibrary = 9002;
+    constexpr int kActNavSearch = 9000, kActNavSettings = 9001, kActNavLibrary = 9002, kActNavDownloads = 9003;
 
     // Everything that invalidates the on-screen library: entering the screen,
     // a delete, or the download directory changing under it.
@@ -1197,6 +1102,7 @@ int StreamerApp::run(const Options& opts) {
     auto applyCaptureScreen = [&](const std::string& name) {
         if (name == "settings")     activeScreen = Screen::Settings;
         else if (name == "library") activeScreen = Screen::Library;
+        else if (name == "downloads") activeScreen = Screen::Downloads;
         else                        activeScreen = Screen::Search;
     };
     if (capturing) {
@@ -1209,6 +1115,28 @@ int StreamerApp::run(const Options& opts) {
                 k = e + 1;
             }
             searchCtl.toggle_filters();
+        }
+        if (opts.captureDemoRows > 0) {
+            static const char* kArtists[] = {"Miles Davis", "John Coltrane", "Bill Evans", "Herbie Hancock", "Daft Punk"};
+            static const char* kAlbums[] = {"Kind of Blue", "A Love Supreme", "Waltz for Debby", "Head Hunters", "Discovery"};
+            static const char* kTitles[] = {"So What", "Acknowledgement", "My Foolish Heart", "Chameleon", "Digital Love",
+                                            "Blue in Green", "Resolution", "Peace Piece", "Watermelon Man", "Aerodynamic"};
+            std::vector<query_dsl::SearchResult> rows;
+            for (int i = 0; i < opts.captureDemoRows; ++i) {
+                query_dsl::SearchResult r;
+                r.id = std::to_string(1000 + i);
+                r.type = i % 5 == 0 ? "album" : "track";
+                r.title = r.type == "album" ? kAlbums[i % 5] : kTitles[i % 10];
+                r.artist = kArtists[i % 5];
+                r.album = kAlbums[i % 5];
+                r.year = 1959 + (i * 7) % 60;
+                r.duration = r.type == "album" ? 2700 + i * 31 : 180 + (i * 53) % 400;
+                r.tracks = r.type == "album" ? 8 + i % 5 : 1;
+                r.hires = i % 3 != 1;
+                rows.push_back(r);
+            }
+            searchCtl.set_results(std::move(rows));
+            for (int i = 0; i < opts.captureSelect; ++i) searchCtl.toggle_selected(i * 2 + 1);
         }
         if (!opts.captureQuery.empty()) {
             queryField.text = opts.captureQuery;
@@ -1235,28 +1163,18 @@ int StreamerApp::run(const Options& opts) {
         refreshDownloaded();
     }
 
-    // Where the download threads find the loop they have to wake. Set BEFORE
-    // the sink is installed and before any download can be started, which is
-    // the only ordering that matters: a null host here means an update that
-    // stores correctly and never appears.
-    g_dl.host.store(host_, std::memory_order_relaxed);
+    // The download queue is a presenter (src_Streamer/src/download_queue): it owns the worker thread and the
+    // progress sink; the interface only rings the doorbell so the loop redraws and reads snapshot().
+    presenter::DownloadQueue dlQueue;
+    dlQueue.set_wake([this] { host_->postAppEvent(0); });
 
-    // Route the download meter here instead of to a terminal nobody is
-    // looking at. Installed once, for the life of the process; the sink runs
-    // on the download worker threads, and update() both stores and wakes.
-    dl::set_progress_sink([](const dl::Progress& p) {
-        g_dl.update([&] {
-            if (!p.error.empty()) {
-                // A failure ends the attempt as far as the user is concerned.
-                // It has to replace the meter, not sit behind it: a bar frozen
-                // at 0% says "slow", and 401 does not mean slow.
-                g_dl.note   = p.error;
-                g_dl.active = false;
-            } else {
-                g_dl.p = p;
-            }
-        });
-    });
+    // Every action goes through the shared presenter, so this window and the phone do exactly the same thing.
+    presenter::HostEffects effects;
+    effects.open_folder = [this](const std::string& p) { host_->openUrl("file://" + p); };
+    effects.play_file = [this](const std::string& p) { host_->openUrl("file://" + p); };
+    effects.copy_text = [this](const std::string& t) { host_->setClipboardText(t); };
+    effects.accounts_changed = [&] { syncAccounts(); };
+    presenter::AppActions app(accountPool, searchCtl, libraryCtl, settingsCtl, dlQueue, effects);
 
     // An alias, not an object: the FrameInput belongs to FrameInputView, which
     // is what the host's callbacks pour into. Binding a reference here is what
@@ -1284,10 +1202,10 @@ int StreamerApp::run(const Options& opts) {
         // while one is running the loop stops waiting a full second for an
         // input event it will not get — otherwise the percentage would step
         // once a second and read as a hang rather than as progress.
-        const DownloadUi::Snapshot dls = g_dl.read();
-        const dl::Progress& dlp = dls.p;
-        const bool dlActive = dls.active, dlDone = dls.done;
-        const int dlQueueDone = dls.queueDone, dlQueueTotal = dls.queueTotal;
+        const presenter::QueueSnapshot dls = dlQueue.snapshot();
+        const dl::Progress& dlp = dls.progress;
+        const bool dlActive = dls.active, dlDone = !dls.active && !dls.jobs.empty();
+        const int dlQueueDone = dls.done + dls.failed, dlQueueTotal = (int)dls.jobs.size();
         const std::string& dlNote = dls.note;
         // haveWork = "do not sleep, I have a frame to build". Everything else
         // blocks in the kernel until something happens, which is what keeps an
@@ -1411,11 +1329,24 @@ int StreamerApp::run(const Options& opts) {
 
             if (!input.pointerWentDown) continue;
 
-            if (hit.action == kActNavSearch) { activeScreen = Screen::Search; continue; }
-            if (hit.action == kActNavSettings) { activeScreen = Screen::Settings; continue; }
+            if (hit.action == kActNavSearch) { app.act(ui::Action::OpenScreen, (int)presenter::Screen::Search); activeScreen = Screen::Search; continue; }
+            if (hit.action == kActNavDownloads) { app.act(ui::Action::OpenScreen, (int)presenter::Screen::Downloads); activeScreen = Screen::Downloads; continue; }
+            if (hit.action == kActNavSettings) { app.act(ui::Action::OpenScreen, (int)presenter::Screen::Settings); activeScreen = Screen::Settings; continue; }
             if (hit.action == kActNavLibrary) {
+                app.act(ui::Action::OpenScreen, (int)presenter::Screen::Library);
                 activeScreen = Screen::Library;
-                if (!libraryLoaded) reloadLibrary();
+                if (!libraryLoaded) reloadLibrary();   // also drops the cover textures and applies a capture's root
+                continue;
+            }
+
+            if (activeScreen == Screen::Downloads) {
+                if (hit.action == gui::ActDlClearFinished) app.act(ui::Action::ClearFinishedDownloads);
+                else if (hit.action == gui::ActDlOpenFolder) app.act(ui::Action::OpenDownloadFolder);
+                else if (hit.action >= gui::ActDlOpenJobBase) app.act(ui::Action::OpenDownloadFolder);
+                else if (hit.action >= gui::ActDlRetryBase) {
+                    const size_t k = (size_t)(hit.action - gui::ActDlRetryBase);
+                    if (k < dls.jobs.size()) app.act(ui::Action::RetryFailedDownload, 0, dls.jobs[k].item.id);
+                }
                 continue;
             }
 
@@ -1423,11 +1354,27 @@ int StreamerApp::run(const Options& opts) {
                 if (hit.action >= gui::ActLibTileBase) {
                     libraryCtl.toggle_selected(hit.action - gui::ActLibTileBase);
                 } else if (hit.action == gui::ActLibDeleteSelected) {
-                    libraryCtl.request_delete();
+                    app.act(ui::Action::LibraryRemove, -1);
                 } else if (hit.action == gui::ActLibSelectAll) {
                     libraryCtl.select_all();
                 } else if (hit.action == gui::ActLibClearSelection) {
                     libraryCtl.clear_selection();
+                } else if (hit.action == gui::ActLibFilterClick) {
+                    // The field is always focused on this screen; the click only needs to exist as a target.
+                } else if (hit.action == gui::ActLibSortTitle) {
+                    app.act(ui::Action::LibrarySort, (int)libmgr::LibraryController::SortBy::Title);
+                } else if (hit.action == gui::ActLibSortArtist) {
+                    app.act(ui::Action::LibrarySort, (int)libmgr::LibraryController::SortBy::Artist);
+                } else if (hit.action == gui::ActLibSortSize) {
+                    app.act(ui::Action::LibrarySort, (int)libmgr::LibraryController::SortBy::Size);
+                } else if (hit.action == gui::ActLibOpenFolder) {
+                    app.act(ui::Action::LibraryOpenFolder, gui::librarySingleSelection(libraryCtl));
+                } else if (hit.action == gui::ActLibPlay) {
+                    app.act(ui::Action::LibraryPlay, gui::librarySingleSelection(libraryCtl));
+                } else if (hit.action == gui::ActLibCopyPath) {
+                    app.act(ui::Action::LibraryCopyPath, gui::librarySingleSelection(libraryCtl));
+                } else if (hit.action == gui::ActLibRedownload) {
+                    app.act(ui::Action::LibraryRedownload, gui::librarySingleSelection(libraryCtl));
                 } else if (hit.action == gui::ActLibRefresh) {
                     reloadLibrary();
                 } else if (hit.action == gui::ActLibCancelDelete) {
@@ -1448,47 +1395,67 @@ int StreamerApp::run(const Options& opts) {
             }
 
             if (activeScreen == Screen::Search) {
-                if (hit.action == gui::ActToggleFilters) {
+                const int act = hit.action;
+                if (act == gui::ActToggleFilters) {
                     searchCtl.toggle_filters();
-                } else if (hit.action == gui::ActClearFilters) {
-                    searchCtl.clear_filters();
-                } else if (hit.action >= gui::ActFilterBase && hit.action < gui::ActCountryPickerBase) {
-                    // A click on an option searches at once, so the results follow the buttons.
-                    searchCtl.set_filter((hit.action - gui::ActFilterBase) / 100, (hit.action - gui::ActFilterBase) % 100);
-                    searchCtl.search(queryField.text, std::string(gui::kTypePickerOptions[(size_t)typePickerIndex]));
-                    refreshDownloaded();
+                } else if (act == gui::ActClearFilters) {
+                    app.act(ui::Action::ClearFilters);
+                } else if (act == gui::ActClearSelection) {
+                    app.act(ui::Action::ClearSelection);
+                } else if (act == gui::ActSelectAll) {
+                    app.act(ui::Action::SelectAll);
+                } else if (act >= gui::ActRecentPickBase && act < gui::ActRecentRemoveBase) {
+                    app.act(ui::Action::PickRecentSearch, act - gui::ActRecentPickBase);
+                    queryField.text = app.query();
+                    queryField.cursorByte = queryField.text.size();
+                    ensureGlyphsForResults();
+                } else if (act >= gui::ActRecentRemoveBase && act < gui::ActRecentClear) {
+                    const auto list = searchCtl.recent().list();
+                    const size_t k = (size_t)(act - gui::ActRecentRemoveBase);
+                    if (k < list.size()) app.act(ui::Action::RemoveRecentSearch, 0, list[k]);
+                } else if (act == gui::ActRecentClear) {
+                    app.act(ui::Action::ClearRecentSearches);
+                } else if (act >= gui::ActExampleBase && act < gui::ActQualityPanelBase) {
+                    static const ui::Text ex[] = {ui::Text::ExampleThreeMin, ui::Text::ExampleMoreThanFive,
+                                                  ui::Text::ExampleSince2010, ui::Text::ExampleHires,
+                                                  ui::Text::ExampleNoExplicit, ui::Text::ExampleBetween};
+                    // An example is a phrase to add to what is typed, not a search of its own.
+                    std::string t = queryField.text;
+                    if (!t.empty() && t.back() != ' ') t += ' ';
+                    t += ui::text(ex[act - gui::ActExampleBase]);
+                    queryField.text = t;
+                    queryField.cursorByte = t.size();
+                    app.act(ui::Action::SetQueryText, 0, t);
+                } else if (act >= gui::ActQualityPanelBase) {
+                    app.act(ui::Action::SetQuality, act - gui::ActQualityPanelBase);
+                } else if (act >= gui::ActRemoveSelectedBase && act < gui::ActRecentPickBase) {
+                    app.act(ui::Action::RemoveSelected, act - gui::ActRemoveSelectedBase);
+                } else if (act >= gui::ActFilterBase && act < gui::ActRemoveSelectedBase) {
+                    app.act(ui::Action::SetQueryText, 0, queryField.text);
+                    app.act(ui::Action::SetFilter, act - gui::ActFilterBase);
                     ensureGlyphsForResults();
                     tableScrollPx = 0.0f;
-                } else if (hit.action == gui::ActToggleCheatsheet) {
+                } else if (act == gui::ActToggleCheatsheet) {
                     searchCtl.toggle_cheatsheet();
-                } else if (hit.action == gui::ActSubmitSearch) {
-                    searchCtl.search(queryField.text, std::string(gui::kTypePickerOptions[(size_t)typePickerIndex]));
-                    refreshDownloaded();
+                } else if (act == gui::ActSubmitSearch) {
+                    app.act(ui::Action::Search, 0, queryField.text);
                     ensureGlyphsForResults();
                     tableScrollPx = 0.0f;
-                } else if (hit.action >= gui::ActTypePickerBase && hit.action < gui::ActTableHeaderBase) {
-                    typePickerIndex = hit.action - gui::ActTypePickerBase;
-                } else if (hit.action >= gui::ActTableHeaderBase && hit.action < gui::ActTableRowBase) {
-                    auto sc = gui::sortColumnForTableIndex(hit.action - gui::ActTableHeaderBase);
-                    if (sc != search::SortColumn::None) searchCtl.sort(sc);
-                // Must precede the ActTableRowBase catch-all below: the row
-                // range is open-ended (one action per result), so anything
-                // tested after it would never be reached.
-                } else if (hit.action >= gui::ActCountryPickerBase) {
-                    countryPickerIndex = hit.action - gui::ActCountryPickerBase;
-                    searchCtl.set_selector(selectorForCountryIndex(countryPickerIndex));
-                } else if (hit.action >= gui::ActTableRowBase) {
-                    searchCtl.toggle_selected(hit.action - gui::ActTableRowBase);
-                } else if (hit.action == gui::ActDownloadSelected && !searchCtl.selected().empty()) {
-                    std::vector<std::string> ids(searchCtl.selected().begin(), searchCtl.selected().end());
-                    // Same selector the results came from, so a row found via
-                    // NZ is downloaded through NZ rather than through whatever
-                    // account happens to sit first.
-                    download_async(&accountPool, searchCtl.selector(),
-                                  settingsCtl.config().settings.quality,
-                                  settingsCtl.config().settings.download_dir.string(),
-                                  (int)settingsCtl.config().settings.concurrency, ids);
-                    searchCtl.clear_selection();
+                } else if (act >= gui::ActTypePickerBase && act < gui::ActTableHeaderBase) {
+                    typePickerIndex = act - gui::ActTypePickerBase;
+                    app.act(ui::Action::SetKindTab, typePickerIndex);
+                } else if (act >= gui::ActTableHeaderBase && act < gui::ActTableRowBase) {
+                    auto sc = gui::sortColumnForTableIndex(act - gui::ActTableHeaderBase);
+                    if (sc != search::SortColumn::None) app.act(ui::Action::SortResults, (int)sc);
+                // Must precede the ActTableRowBase catch-all below: the row range is open-ended (one action per
+                // result), so anything tested after it would never be reached.
+                } else if (act >= gui::ActCountryPickerBase) {
+                    countryPickerIndex = act - gui::ActCountryPickerBase;
+                    app.act(ui::Action::SetRegion, countryPickerIndex);
+                } else if (act >= gui::ActTableRowBase) {
+                    app.act(ui::Action::ToggleSelect, act - gui::ActTableRowBase);
+                } else if (act == gui::ActDownloadSelected) {
+                    app.act(ui::Action::StartDownload);
                 }
             } else {  // Screen::Settings
                 if (hit.action >= gui::ActAccountListBase && hit.action < gui::ActQualityBase) {
@@ -1506,17 +1473,19 @@ int StreamerApp::run(const Options& opts) {
                     // one searches are going to.
                     countryPickerIndex = picked + 2;  // past Auto/All
                 } else if (hit.action == gui::ActAddAccount) {
-                    settingsCtl.add_account();
+                    app.act(ui::Action::AddAccount);
                 } else if (hit.action == gui::ActRemoveAccount) {
-                    settingsCtl.remove_account(settingsCtl.current_account_index());
+                    app.act(ui::Action::RemoveAccount, settingsCtl.current_account_index());
                 } else if (hit.action == gui::ActLoginWithToken) {
+                    // "Advanced": app id / secret / user id / token typed by hand. Same effect as SignIn, other fields.
+                    (void)ui::Action::SignInAdvanced;
                     settingsCtl.login_with_token(settingsFields[gui::FieldUserId].text,
                                                  settingsFields[gui::FieldAuthToken].text);
                 } else if (hit.action == gui::ActLoginWithPassword) {
                     // The sign-in answer carries the user id, token and country: reload the fields from the
                     // account afterwards, and forget the password the moment it has been used.
-                    if (settingsCtl.login_with_password(settingsFields[gui::FieldEmail].text,
-                                                        settingsFields[gui::FieldPassword].text))
+                    if (app.act(ui::Action::SignIn, 0,
+                                settingsFields[gui::FieldEmail].text + "\n" + settingsFields[gui::FieldPassword].text))
                         loadedAccountIdx = -1;
                     settingsFields[gui::FieldPassword] = widgets::TextFieldState{};
                 } else if (hit.action == gui::ActExportAccounts) {
@@ -1532,11 +1501,13 @@ int StreamerApp::run(const Options& opts) {
                     settingsCtl.write_readable();
                 } else if (hit.action == gui::ActBrowseDownloadDir) {
                     host_->pickDirectory([&](const std::string& path) {
-                        if (!path.empty()) settingsFields[gui::FieldDownloadDir].text = path;
+                        if (!path.empty()) {
+                            settingsFields[gui::FieldDownloadDir].text = path;
+                            app.act(ui::Action::ChooseDownloadFolder, 0, path);
+                        }
                     });
                 } else if (hit.action >= gui::ActQualityBase && hit.action < gui::ActLanguageBase) {
-                    settingsCtl.mutable_settings().quality = gui::kQualityValues[hit.action - gui::ActQualityBase];
-                    refreshDownloaded();
+                    app.act(ui::Action::SetQuality, hit.action - gui::ActQualityBase);
                 } else if (hit.action >= gui::ActLanguageBase && hit.action < gui::ActConcurrencyMinus) {
                     settingsCtl.mutable_settings().language = gui::kLanguageValues[hit.action - gui::ActLanguageBase];
                 } else if (hit.action == gui::ActConcurrencyMinus) {
@@ -1551,8 +1522,7 @@ int StreamerApp::run(const Options& opts) {
                     settingsCtl.mutable_settings().requests_per_minute++;
                 } else if (hit.action == gui::ActSettingsSave) {
                     settingsCtl.mutable_settings().download_dir = settingsFields[gui::FieldDownloadDir].text;
-                    settingsCtl.save();
-                    syncAccounts();
+                    app.act(ui::Action::SaveSettings);
                 } else if (hit.action >= gui::ActFieldFocusBase && hit.action < gui::ActFieldFocusBase + gui::FieldCount) {
                     focusedField = hit.action - gui::ActFieldFocusBase;
                 }
@@ -1581,6 +1551,15 @@ int StreamerApp::run(const Options& opts) {
             // Escape backs out of the confirm modal — a destructive dialog
             // must be dismissible without aiming at a button.
             if (input.keyWentDown(key::Escape)) libraryCtl.cancel_delete();
+            // Typing filters the library as you go (the field is always focused on this screen).
+            if (!libraryCtl.delete_pending()) {
+                const std::string before = libraryFilter.text;
+                widgets::textFieldHandleInput(libraryFilter, input, &clipboardIo);
+                if (libraryFilter.text != before) {
+                    app.act(ui::Action::LibraryFilter, 0, libraryFilter.text);
+                    libraryScrollPx = 0.0f;
+                }
+            }
             // Scrolling under an open modal would move the list the dialog is
             // describing out from under it.
             if (input.wheelDelta != 0.0f && !libraryCtl.delete_pending()) {
@@ -1588,7 +1567,7 @@ int StreamerApp::run(const Options& opts) {
                              h * 0.94f - rowH - h * 0.02f};
                 libraryScrollPx -= input.wheelDelta * rowH;  // see the search table's note on sign
                 float contentH = gui::libraryContentHeight(
-                    area, (int)libraryCtl.albums().size(), rowH);
+                    area, (int)libraryCtl.visible().size(), rowH);
                 float maxScroll = std::max(0.0f, contentH - area.h * 0.5f);
                 libraryScrollPx = std::clamp(libraryScrollPx, 0.0f, maxScroll);
             }
@@ -1754,16 +1733,18 @@ int StreamerApp::run(const Options& opts) {
             const float contentX = w * 0.04f + safe.left;
             const float contentW = w * 0.92f - safe.left - safe.right;
             Rect navRow = {contentX, h * 0.02f + safe.top,
-                           narrow ? contentW : w * 0.3f, rowH};
-            int navIdx = activeScreen == Screen::Search   ? 0
-                       : activeScreen == Screen::Library  ? 1
-                                                          : 2;
+                           narrow ? contentW : w * 0.4f, rowH};
+            int navIdx = activeScreen == Screen::Search    ? 0
+                       : activeScreen == Screen::Library   ? 1
+                       : activeScreen == Screen::Downloads ? 2
+                                                           : 3;
             // Geometry now, paint later: a scrolling screen slides content up
             // underneath this, and it has to be drawn over that, not under it.
-            auto navRects = widgets::segmentRects(navRow, 3);
+            auto navRects = widgets::segmentRects(navRow, 4);
             hits.push_back({navRects[0], kActNavSearch});
             hits.push_back({navRects[1], kActNavLibrary});
-            hits.push_back({navRects[2], kActNavSettings});
+            hits.push_back({navRects[2], kActNavDownloads});
+            hits.push_back({navRects[3], kActNavSettings});
 
             // The strip is an overlay only in the sense that it outlives the
             // screen that started the download; it still gets its own space,
@@ -1782,11 +1763,14 @@ int StreamerApp::run(const Options& opts) {
                                  typePickerIndex, tableScrollPx, rowH,
                                  hoverRow, hoverHeaderCol, hoveredAction,
                                  ptr, dtSeconds, tableInteraction,
-                                 countryOptionViews, countryPickerIndex, hits);
+                                 countryOptionViews, countryPickerIndex,
+                                 settingsCtl.config().settings.quality, hits);
+            } else if (activeScreen == Screen::Downloads) {
+                gui::draw_downloads(canvas, area, dls, rowH, hoveredAction, input.pointerDown, hits);
             } else if (activeScreen == Screen::Library) {
                 coverCache.beginFrame();
                 gui::draw_library(canvas, area, libraryCtl, coverCache, libraryScrollPx, rowH,
-                                  hoveredAction, input.pointerDown, hits);
+                                  hoveredAction, input.pointerDown, libraryFilter, hits);
             } else {
                 const size_t hitsBefore = hits.size();
                 lastSettingsAreaH = area.h;
@@ -1812,7 +1796,9 @@ int StreamerApp::run(const Options& opts) {
             // opaque band and occluding the glyphs under it is how the modal
             // path already solves exactly this, and it costs one rect.
             canvas.rect(0.0f, 0.0f, w, area.y, theme::kBackground);
-            widgets::drawSegmented(canvas, navRow, {"Search", "Library", "Settings"}, navIdx,
+            widgets::drawSegmented(canvas, navRow,
+                                   {ui::text(ui::Text::NavSearch), ui::text(ui::Text::NavLibrary),
+                                    ui::text(ui::Text::NavDownloads), ui::text(ui::Text::NavSettings)}, navIdx,
                                    theme::kSegmented);
 
             // Download progress, over every screen rather than only the one it

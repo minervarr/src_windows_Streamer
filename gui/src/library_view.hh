@@ -11,6 +11,7 @@
 #include "views.hh"   // Hit
 
 #include "canvas.hh"
+#include "widgets.hh"
 #include "renderer.hh"
 #include "texture.hh"
 
@@ -31,6 +32,14 @@ enum LibraryAction : int {
     ActLibConfirmDelete,
     ActLibCancelDelete,
     ActLibDismissStatus,
+    ActLibFilterClick,
+    ActLibSortTitle,
+    ActLibSortArtist,
+    ActLibSortSize,
+    ActLibOpenFolder,
+    ActLibPlay,
+    ActLibCopyPath,
+    ActLibRedownload,
     ActLibTileBase = 100,   // + tile index (toggles selection)
 };
 
@@ -98,6 +107,9 @@ private:
 // Height of the scrollable album grid's content, so gui_main.cc can clamp
 // wheel scrolling to it without duplicating the grid's layout math.
 float libraryContentHeight(const Rect& area, int albumCount, float rowH);
+// Index into albums() of the one selected album the row actions (open, play, copy, re-download) act on; -1 when the
+// selection is not exactly one album.
+int librarySingleSelection(const libmgr::LibraryController& ctl);
 
 // Draws the library screen: header (counts, Select all / Clear / Refresh /
 // Delete), the scrolling grid of cover tiles, the status line from the last
@@ -110,6 +122,7 @@ float libraryContentHeight(const Rect& area, int albumCount, float rowH);
 void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& ctl,
                   CoverCache& covers, float scrollPx, float rowH,
                   int hoveredAction, bool pointerDown,
+                  const widgets::TextFieldState& filterField,
                   std::vector<Hit>& hits);
 
 } // namespace gui
