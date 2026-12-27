@@ -1,4 +1,5 @@
 #include "views.hh"
+#include <functional>
 #include "ui_text.hh"
 #include "selection_summary.hh"
 #include "theme.hh"
@@ -166,7 +167,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
                  std::vector<Hit>& hits) {
     // Wide windows keep the selection in a panel on the right (what is picked, how long, how big, and the Download
     // button); narrow ones keep the bottom bar. The same rule on every platform: it asks the window, not the OS.
-    const bool wide = fullArea.w >= rowH * 28.0f;
+    const bool wide = fullArea.w >= rowH * 22.0f;
     const float panelW = wide ? std::clamp(fullArea.w * 0.27f, rowH * 7.0f, rowH * 9.5f) : 0.0f;
     const float panelGap = wide ? rowH * 0.4f : 0.0f;
     const Rect area = {fullArea.x, fullArea.y, fullArea.w - panelW - panelGap, fullArea.h};
@@ -250,7 +251,44 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
     }
 
     // ── Button filters: choose instead of typing ─────────────────────────────
-    if (ctl.filters_open()) {
+    // A wide window shows them as a floating window under the Filters button (drawn after the table, over it);
+    // a narrow desktop window keeps them in the flow. The phone uses a bottom sheet (see the narrow bar below).
+    std::function<void()> filterWindow;
+    if (ctl.filters_open() && wide) {
+        using SC = search::SearchController;
+        filterWindow = [&c, &ctl, &hits, hoveredAction, pointer, rowH, filtersRect, area]() {
+            const float labelW = rowH * 2.6f, optH = rowH * 0.85f, gap = rowH * 0.3f;
+            const float ww = std::min(area.w, rowH * 24.0f);
+            const float wh = rowH * 1.4f + (optH + gap) * SC::FilterGroupCount + rowH * 1.6f;
+            Rect win = {std::max(area.x, filtersRect.x + filtersRect.w - ww), filtersRect.y + filtersRect.h + rowH * 0.2f, ww, wh};
+            hits.erase(std::remove_if(hits.begin(), hits.end(), [&](const Hit& h2) {
+                return h2.action >= ActTableHeaderBase && h2.action < ActFilterBase && h2.rect.x < win.x + win.w &&
+                       h2.rect.x + h2.rect.w > win.x && h2.rect.y < win.y + win.h && h2.rect.y + h2.rect.h > win.y;
+            }), hits.end());
+            textOf(c).occlude(win.x, win.y, win.w, win.h);
+            c.rect(win.x, win.y, win.w, win.h, theme::kPanel, rowH * 0.3f);
+            float fy = win.y + rowH * 0.5f;
+            for (int g = 0; g < SC::FilterGroupCount; ++g) {
+                textOf(c).text(SC::filter_group_title(g), win.x + rowH * 0.5f, fy + optH * 0.2f, rowH * 0.34f, theme::kDim);
+                Rect row = {win.x + rowH * 0.5f + labelW, fy, win.w - labelW - rowH, optH};
+                std::vector<std::string_view> opts;
+                for (int o = 0; o < SC::filter_option_count(g); ++o) opts.push_back(SC::filter_label(g, o));
+                widgets::drawSegmented(c, row, opts, ctl.filter(g), theme::kSegmented);
+                auto rects = widgets::segmentRects(row, (int)opts.size());
+                for (size_t o = 0; o < rects.size(); ++o) hits.push_back({rects[o], ActFilterBase + g * 100 + (int)o});
+                fy += optH + gap;
+            }
+            const float bh = rowH * 0.9f, bw = rowH * 5.0f;
+            Rect clr = {win.x + rowH * 0.5f, win.y + win.h - bh - rowH * 0.4f, bw, bh};
+            Rect done = {win.x + win.w - bw - rowH * 0.5f, clr.y, bw, bh};
+            theme::button(c, clr.x, clr.y, clr.w, clr.h, ui::text(ui::Text::ClearAll), theme::ButtonKind::Secondary,
+                          btnState(hoveredAction, pointer.down, ActClearFilters), bh * 0.2f);
+            theme::button(c, done.x, done.y, done.w, done.h, ui::text(ui::Text::Done), theme::ButtonKind::Primary,
+                          btnState(hoveredAction, pointer.down, ActToggleFilters), bh * 0.2f);
+            hits.push_back({clr, ActClearFilters});
+            hits.push_back({done, ActToggleFilters});
+        };
+    } else if (ctl.filters_open() && true) {
         using SC = search::SearchController;
         const float groupRowH = rowH * 0.9f, labelW = area.w * 0.12f;
         for (int g = 0; g < SC::FilterGroupCount; ++g) {
@@ -573,6 +611,8 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             }
         }
     }
+
+    if (filterWindow) filterWindow();
 
     if (!wide) {
         // ── Bottom bar: selection count + download button ──────────────────

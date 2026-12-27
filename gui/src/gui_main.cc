@@ -27,6 +27,7 @@
 #include "theme.hh"
 #include "views.hh"
 #include "downloads_view.hh"
+#include "text_util.hh"
 #include "signin_view.hh"
 #include "download_queue.hh"
 #include "app_actions.hh"
@@ -1799,7 +1800,13 @@ int StreamerApp::run(const Options& opts) {
                                                            : 3;
             // Geometry now, paint later: a scrolling screen slides content up
             // underneath this, and it has to be drawn over that, not under it.
-            auto navRects = widgets::segmentRects(navRow, 4);
+            // Desktop: a left sidebar with the four screens and, at the bottom, the region and account that answer.
+            const float sideW = narrow ? 0.0f : rowH * 6.4f;
+            const float sideGap = narrow ? 0.0f : rowH * 0.6f;
+            std::vector<Rect> navRects;
+            if (narrow) navRects = widgets::segmentRects(navRow, 4);
+            else for (int i = 0; i < 4; ++i)
+                navRects.push_back({contentX, h * 0.03f + safe.top + rowH * 1.9f + (float)i * rowH * 1.35f, sideW, rowH * 1.15f});
             hits.push_back({navRects[0], kActNavSearch});
             hits.push_back({navRects[1], kActNavLibrary});
             hits.push_back({navRects[2], kActNavDownloads});
@@ -1812,9 +1819,9 @@ int StreamerApp::run(const Options& opts) {
             const bool showStrip = dlActive || dlDone || !dlNote.empty();
             const float stripH = showStrip ? rowH * 0.95f + h * 0.024f : 0.0f;
 
-            const float areaY = navRow.y + navRow.h + h * 0.02f;
+            const float areaY = narrow ? navRow.y + navRow.h + h * 0.02f : h * 0.03f + safe.top;
             const float areaBottom = h * 0.96f - safe.bottom - stripH;
-            Rect area = {contentX, areaY, contentW, areaBottom - areaY};
+            Rect area = {contentX + sideW + sideGap, areaY, contentW - sideW - sideGap, areaBottom - areaY};
             gui::PointerState ptr{input.pointerX, input.pointerY, input.pointerDown,
                                  input.pointerWentDown, input.pointerWentUp};
             if (activeScreen == Screen::Search) {
@@ -1858,10 +1865,32 @@ int StreamerApp::run(const Options& opts) {
             // opaque band and occluding the glyphs under it is how the modal
             // path already solves exactly this, and it costs one rect.
             canvas.rect(0.0f, 0.0f, w, area.y, theme::kBackground);
-            widgets::drawSegmented(canvas, navRow,
-                                   {ui::text(ui::Text::NavSearch), ui::text(ui::Text::NavLibrary),
-                                    ui::text(ui::Text::NavDownloads), ui::text(ui::Text::NavSettings)}, navIdx,
-                                   theme::kSegmented);
+            if (narrow) {
+                widgets::drawSegmented(canvas, navRow,
+                                       {ui::text(ui::Text::NavSearch), ui::text(ui::Text::NavLibrary),
+                                        ui::text(ui::Text::NavDownloads), ui::text(ui::Text::NavSettings)}, navIdx,
+                                       theme::kSegmented);
+            } else {
+                const ui::Text names[] = {ui::Text::NavSearch, ui::Text::NavLibrary, ui::Text::NavDownloads, ui::Text::NavSettings};
+                textOf(canvas).text("Streamer", contentX + rowH * 0.2f, h * 0.03f + safe.top + rowH * 0.3f, rowH * 0.7f, theme::kText);
+                for (int i = 0; i < 4; ++i) {
+                    const Rect& nr = navRects[(size_t)i];
+                    const bool on = i == navIdx;
+                    const bool hov = hoveredAction == kActNavSearch + (i == 0 ? 0 : i == 1 ? 2 : i == 2 ? 3 : 1);
+                    if (on) canvas.rect(nr.x, nr.y, nr.w, nr.h, theme::kPanel, nr.h * 0.2f);
+                    else if (hov) canvas.rect(nr.x, nr.y, nr.w, nr.h, theme::kTrack, nr.h * 0.2f);
+                    textOf(canvas).text(ui::text(names[i]), nr.x + rowH * 0.5f, nr.y + nr.h * 0.28f, rowH * 0.44f,
+                                        on ? theme::kAccent : theme::kText);
+                }
+                // The region and account that answer, always in view (the picker itself stays under the search field).
+                const float cy = areaBottom - rowH * 1.4f;
+                canvas.rect(contentX, cy, sideW, rowH * 1.4f, theme::kPanel, rowH * 0.2f);
+                const std::string region = countryOptions.empty() ? std::string("Auto") : countryOptions[(size_t)countryPickerIndex];
+                const std::string who = settingsCtl.config().accounts.empty() ? std::string() : settingsCtl.config().accounts.front().email;
+                textOf(canvas).text(region, contentX + rowH * 0.3f, cy + rowH * 0.2f, rowH * 0.42f, theme::kText);
+                textOf(canvas).text(truncateToWidth(canvas, who, sideW - rowH * 0.6f, rowH * 0.3f, FontStyle::Roman),
+                                    contentX + rowH * 0.3f, cy + rowH * 0.8f, rowH * 0.3f, theme::kDim);
+            }
 
             // Download progress, over every screen rather than only the one it
             // was started from: a download begun in Search keeps running while
