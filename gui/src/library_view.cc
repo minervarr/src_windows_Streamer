@@ -229,6 +229,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         bx += btnW + btnGap;
     }
 
+    Rect menuAnchor = {0, 0, 0, 0};
     // ── Second row: filter, sort, and what to do with the one selected album ─────
     {
         const float ry = area.y + rowH * 2.5f, rh = rowH * 1.0f;
@@ -248,17 +249,12 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         b(ui::text(ui::Text::ColSize), ActLibSortSize, ctl.sort_column() == libmgr::LibraryController::SortBy::Size, false);
         x += rowH * 0.5f;
         const bool one = librarySingleSelection(ctl) >= 0;
-        const float aw = rowH * 3.2f;
-        auto a = [&](const char* label, int action) {
-            theme::button(c, x, ry, aw, rh, label, theme::ButtonKind::Secondary,
-                          btnState(hoveredAction, pointerDown, action, !one), rh * 0.2f);
-            if (one) hits.push_back({{x, ry, aw, rh}, action});
-            x += aw + g2;
-        };
-        a(ui::text(ui::Text::OpenFolder), ActLibOpenFolder);
-        a(ui::text(ui::Text::PlayInDefaultApp), ActLibPlay);
-        a(ui::text(ui::Text::CopyPath), ActLibCopyPath);
-        a(ui::text(ui::Text::ReDownload), ActLibRedownload);
+        const float aw = rowH * 3.4f;
+        theme::button(c, x, ry, aw, rh, std::string(ui::text(ui::Text::Actions)) + " ...",
+                      ctl.menu_open() ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
+                      btnState(hoveredAction, pointerDown, ActLibMenuToggle, !one), rh * 0.2f);
+        if (one) hits.push_back({{x, ry, aw, rh}, ActLibMenuToggle});
+        menuAnchor = {x, ry + rh + rowH * 0.1f, rowH * 6.5f, 0.0f};
     }
 
     // ── Grid ────────────────────────────────────────────────────────────────
@@ -364,6 +360,28 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
             hits.push_back({{tx, ty, g.tileW, g.tileH}, ActLibTileBase + static_cast<int>(i)});
         }
         c.clearClip();
+    }
+
+    // ── Actions menu (a popup anchored under its button; a click outside closes it) ───────────────────────────────
+    if (ctl.menu_open() && librarySingleSelection(ctl) >= 0 && !modal) {
+        struct Item { ui::Text label; int action; bool danger; };
+        const Item items[] = {{ui::Text::OpenFolder, ActLibOpenFolder, false}, {ui::Text::PlayInDefaultApp, ActLibPlay, false},
+                              {ui::Text::CopyPath, ActLibCopyPath, false}, {ui::Text::ReDownload, ActLibRedownload, false},
+                              {ui::Text::RemoveFromLibrary, ActLibDeleteSelected, true}};
+        const float ih = rowH * 1.0f;
+        Rect menu = {menuAnchor.x, menuAnchor.y, menuAnchor.w, ih * 5 + rowH * 0.3f};
+        hits.insert(hits.begin(), {{area.x, area.y, area.w, area.h}, ActLibMenuToggle});   // behind everything: outside click closes
+        textOf(c).occlude(menu.x, menu.y, menu.w, menu.h);
+        c.rect(menu.x, menu.y, menu.w, menu.h, theme::kPanel, rowH * 0.2f);
+        float my = menu.y + rowH * 0.15f;
+        for (const Item& it : items) {
+            Rect ir = {menu.x, my, menu.w, ih};
+            if (hoveredAction == it.action) c.rect(ir.x + rowH * 0.1f, ir.y, ir.w - rowH * 0.2f, ir.h, theme::kTrack, rowH * 0.12f);
+            textOf(c).text(ui::text(it.label), ir.x + rowH * 0.4f, ir.y + ih * 0.28f, rowH * 0.38f,
+                           it.danger ? theme::kDanger : theme::kText);
+            hits.push_back({ir, it.action});
+            my += ih;
+        }
     }
 
     // ── Status line from the last delete ────────────────────────────────────

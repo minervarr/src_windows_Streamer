@@ -40,6 +40,7 @@ enum LibraryAction : int {
     ActLibPlay,
     ActLibCopyPath,
     ActLibRedownload,
+    ActLibMenuToggle,
     ActLibTileBase = 100,   // + tile index (toggles selection)
 };
 

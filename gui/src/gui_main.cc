@@ -1378,6 +1378,7 @@ int StreamerApp::run(const Options& opts) {
                     libraryCtl.toggle_selected(hit.action - gui::ActLibTileBase);
                 } else if (hit.action == gui::ActLibDeleteSelected) {
                     app.act(ui::Action::LibraryRemove, -1);
+                    if (libraryCtl.menu_open()) libraryCtl.toggle_menu();
                 } else if (hit.action == gui::ActLibSelectAll) {
                     libraryCtl.select_all();
                 } else if (hit.action == gui::ActLibClearSelection) {
@@ -1390,14 +1391,20 @@ int StreamerApp::run(const Options& opts) {
                     app.act(ui::Action::LibrarySort, (int)libmgr::LibraryController::SortBy::Artist);
                 } else if (hit.action == gui::ActLibSortSize) {
                     app.act(ui::Action::LibrarySort, (int)libmgr::LibraryController::SortBy::Size);
+                } else if (hit.action == gui::ActLibMenuToggle) {
+                    libraryCtl.toggle_menu();
                 } else if (hit.action == gui::ActLibOpenFolder) {
                     app.act(ui::Action::LibraryOpenFolder, gui::librarySingleSelection(libraryCtl));
+                    if (libraryCtl.menu_open()) libraryCtl.toggle_menu();
                 } else if (hit.action == gui::ActLibPlay) {
                     app.act(ui::Action::LibraryPlay, gui::librarySingleSelection(libraryCtl));
+                    if (libraryCtl.menu_open()) libraryCtl.toggle_menu();
                 } else if (hit.action == gui::ActLibCopyPath) {
                     app.act(ui::Action::LibraryCopyPath, gui::librarySingleSelection(libraryCtl));
+                    if (libraryCtl.menu_open()) libraryCtl.toggle_menu();
                 } else if (hit.action == gui::ActLibRedownload) {
                     app.act(ui::Action::LibraryRedownload, gui::librarySingleSelection(libraryCtl));
+                    if (libraryCtl.menu_open()) libraryCtl.toggle_menu();
                 } else if (hit.action == gui::ActLibRefresh) {
                     reloadLibrary();
                 } else if (hit.action == gui::ActLibCancelDelete) {
