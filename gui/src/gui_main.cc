@@ -1901,7 +1901,7 @@ int StreamerApp::run(const Options& opts) {
                                        theme::kSegmented);
             } else {
                 const ui::Text names[] = {ui::Text::NavSearch, ui::Text::NavLibrary, ui::Text::NavDownloads, ui::Text::NavSettings};
-                textOf(canvas).text("Streamer", contentX + rowH * 0.2f, h * 0.03f + safe.top + rowH * 0.3f, rowH * 0.7f, theme::kText);
+                textOf(canvas).text("Streamer", contentX + rowH * 0.2f, h * 0.03f + safe.top + theme::textSmall(rowH), rowH * 0.7f, theme::kText);
                 for (int i = 0; i < 4; ++i) {
                     const Rect& nr = navRects[(size_t)i];
                     const bool on = i == navIdx;
@@ -1913,13 +1913,13 @@ int StreamerApp::run(const Options& opts) {
                 }
                 // The region and account that answer, always in view (the picker itself stays under the search field).
                 const float cy = areaBottom - rowH * 1.4f;
-                canvas.rect(contentX, cy, sideW, rowH * 1.4f, theme::kPanel, rowH * 0.2f);
+                canvas.rect(contentX, cy, sideW, rowH * 1.4f, theme::kPanel, theme::radius(rowH));
                 std::string region = countryOptions.empty() ? std::string("Auto") : countryOptions[(size_t)countryPickerIndex];
                 if (countryPickerIndex == 0 && !settingsCtl.config().accounts.empty() && !settingsCtl.config().accounts.front().country.empty())
                     region = "Auto \xC2\xB7 " + settingsCtl.config().accounts.front().country;
                 const std::string who = settingsCtl.config().accounts.empty() ? std::string() : settingsCtl.config().accounts.front().email;
-                textOf(canvas).text(region, contentX + rowH * 0.3f, cy + rowH * 0.2f, rowH * 0.42f, theme::kText);
-                textOf(canvas).text(truncateToWidth(canvas, who, sideW - rowH * 0.6f, rowH * 0.3f, FontStyle::Roman),
+                textOf(canvas).text(region, contentX + theme::textSmall(rowH), cy + rowH * 0.2f, rowH * 0.42f, theme::kText);
+                textOf(canvas).text(truncateToWidth(canvas, who, sideW - rowH * 0.6f, theme::textSmall(rowH), FontStyle::Roman),
                                     contentX + rowH * 0.3f, cy + rowH * 0.8f, rowH * 0.3f, theme::kDim);
             }
 

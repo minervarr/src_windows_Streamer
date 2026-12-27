@@ -218,7 +218,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     else
         std::snprintf(summary, sizeof(summary), "%zu album%s · %s", albums.size(),
                       albums.size() == 1 ? "" : "s", libmgr::format_bytes(totalBytes).c_str());
-    textOf(c).text(summary, area.x, area.y + titleSize * 1.35f, rowH * 0.4f, theme::kDim);
+    textOf(c).text(summary, area.x, area.y + titleSize * 1.35f, theme::textBody(rowH), theme::kDim);
 
     // Buttons, right-aligned: Refresh / Select all / Clear / Delete.
     const float btnH = rowH * 1.1f;
@@ -250,7 +250,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         Rect ff = {area.x, ry, wrap ? area.w : std::min(area.w * 0.28f, rowH * 9.0f), rh};
         widgets::drawTextField(c, ff, filterField, true, ui::text(ui::Text::FilterLibrary), theme::kTextField);
         hits.push_back({ff, ActLibFilterClick});
-        const float sw = rowH * 2.3f, g2 = rowH * 0.2f;
+        const float sw = rowH * (wrap ? 1.9f : 2.3f), g2 = rowH * 0.2f;
         float x = wrap ? area.x : ff.x + ff.w + rowH * 0.5f;
         const float by = wrap ? ry + rh + rowH * 0.3f : ry;
         auto b = [&](const char* label, int action, bool active, bool disabled) {
@@ -262,15 +262,15 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         b(ui::text(ui::Text::ColTitle), ActLibSortTitle, ctl.sort_column() == libmgr::LibraryController::SortBy::Title, false);
         b(ui::text(ui::Text::ColArtist), ActLibSortArtist, ctl.sort_column() == libmgr::LibraryController::SortBy::Artist, false);
         b(ui::text(ui::Text::ColSize), ActLibSortSize, ctl.sort_column() == libmgr::LibraryController::SortBy::Size, false);
-        x += rowH * 0.5f;
+        x += wrap ? 0.0f : rowH * 0.5f;
         const bool one = librarySingleSelection(ctl) >= 0;
-        const float aw = rowH * 3.4f;
+        const float aw = rowH * (wrap ? 2.8f : 3.4f);
         theme::button(c, x, by, aw, rh, std::string(ui::text(ui::Text::Actions)) + " ...",
                       ctl.menu_open() ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
                       btnState(hoveredAction, pointerDown, ActLibMenuToggle, !one), rh * 0.2f);
         if (one) hits.push_back({{x, by, aw, rh}, ActLibMenuToggle});
         {
-            const float vw = rowH * 2.5f, vx = x + aw + g2;
+            const float vw = rowH * (wrap ? 2.0f : 2.5f), vx = x + aw + g2;
             theme::button(c, vx, by, vw, rh, gListMode ? "Grid" : "List", theme::ButtonKind::Secondary,
                           btnState(hoveredAction, pointerDown, ActLibViewToggle), rh * 0.2f);
             hits.push_back({{vx, by, vw, rh}, ActLibViewToggle});
@@ -293,7 +293,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     } else {
         c.setClip(grid.x, grid.y, grid.w, grid.h);
         if (gListMode) {
-            static const std::vector<widgets::TableColumn> cols = {{"Sel", 0.5f}, {"Title", 3.0f}, {"Artist", 2.2f}, {"Tracks", 0.9f}, {"Size", 1.0f}};
+            static const std::vector<widgets::TableColumn> cols = {{"Sel", 0.5f}, {"Title", 2.4f}, {"Artist", 2.0f}, {"Tracks", 1.35f}, {"Size", 1.6f}};
             auto cell = [&](int row, int col) -> std::string {
                 const auto& a = albums[(size_t)vis[(size_t)row]];
                 switch (col) {
@@ -411,12 +411,12 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         Rect menu = {menuAnchor.x, menuAnchor.y, menuAnchor.w, ih * 5 + rowH * 0.3f};
         hits.insert(hits.begin(), {{area.x, area.y, area.w, area.h}, ActLibMenuToggle});   // behind everything: outside click closes
         textOf(c).occlude(menu.x, menu.y, menu.w, menu.h);
-        c.rect(menu.x, menu.y, menu.w, menu.h, theme::kPanel, rowH * 0.2f);
+        c.rect(menu.x, menu.y, menu.w, menu.h, theme::kPanel, theme::radius(rowH));
         float my = menu.y + rowH * 0.15f;
         for (const Item& it : items) {
             Rect ir = {menu.x, my, menu.w, ih};
             if (hoveredAction == it.action) c.rect(ir.x + rowH * 0.1f, ir.y, ir.w - rowH * 0.2f, ir.h, theme::kTrack, rowH * 0.12f);
-            textOf(c).text(ui::text(it.label), ir.x + rowH * 0.4f, ir.y + ih * 0.28f, rowH * 0.38f,
+            textOf(c).text(ui::text(it.label), ir.x + theme::textBody(rowH), ir.y + ih * 0.28f, rowH * 0.38f,
                            it.danger ? theme::kDanger : theme::kText);
             hits.push_back({ir, it.action});
             my += ih;
@@ -469,7 +469,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     // us is inert now (hits are cleared), and must look it.
     c.rect(c.left(), c.top(), c.w(), c.h(), {0.0f, 0.0f, 0.0f, 0.72f});
     textOf(c).occlude(c.left(), c.top(), c.w(), c.h());
-    c.rect(px, py, panelW, panelH, theme::kPanel, rowH * 0.2f);
+    c.rect(px, py, panelW, panelH, theme::kPanel, theme::radius(rowH));
 
     const float padX = rowH * 0.7f;
     float ty = py + rowH * 0.5f;
@@ -482,7 +482,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     char detail[160];
     std::snprintf(detail, sizeof(detail), "%s will be removed from disk. This cannot be undone.",
                   libmgr::format_bytes(ctl.selection_bytes()).c_str());
-    textOf(c).text(detail, px + padX, ty, rowH * 0.4f, theme::kDim);
+    textOf(c).text(detail, px + padX, ty, theme::textBody(rowH), theme::kDim);
     ty += rowH * 0.9f;
 
     for (const auto& n : names) {

@@ -231,19 +231,19 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         for (int g = 0; g < SC::FilterGroupCount; ++g) {
             if (ctl.filter(g) == 0) continue;
             const std::string label = std::string(SC::filter_label(g, ctl.filter(g))) + "  x";
-            const float lw = textOf(c).textWidth(label, rowH * 0.32f) + rowH * 0.6f;
+            const float lw = textOf(c).textWidth(label, theme::textSmall(rowH)) + rowH * 0.6f;
             Rect chip = {cx, y, lw, ch};
             c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActFilterBase + g * 100 ? theme::kTrack : theme::kPanel, ch * 0.5f);
-            textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + ch * 0.2f, rowH * 0.32f, theme::kAccent);
+            textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + ch * 0.2f, theme::textSmall(rowH), theme::kAccent);
             hits.push_back({chip, ActFilterBase + g * 100});   // option 0 = Any = removes this filter
             cx += lw + rowH * 0.2f;
         }
         if (ctl.active_filter_count() > 0) {
-            textOf(c).text(ui::text(ui::Text::Clear), cx + rowH * 0.1f, y + ch * 0.2f, rowH * 0.32f, theme::kDim);
+            textOf(c).text(ui::text(ui::Text::Clear), cx + rowH * 0.1f, y + ch * 0.2f, theme::textSmall(rowH), theme::kDim);
             hits.push_back({{cx, y, rowH * 1.6f, ch}, ActClearFilters});
         }
         const std::string n = ui::fmt(ui::Text::ResultsN, (int)ctl.results().size());
-        textOf(c).text(n, area.x + area.w - textOf(c).textWidth(n, rowH * 0.32f), y + ch * 0.2f, rowH * 0.32f, theme::kDim);
+        textOf(c).text(n, area.x + area.w - textOf(c).textWidth(n, theme::textSmall(rowH)), y + ch * 0.2f, theme::textSmall(rowH), theme::kDim);
         y += ch + pad;
     }
 
@@ -266,7 +266,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             c.rect(win.x, win.y, win.w, win.h, theme::kPanel, rowH * 0.3f);
             float fy = win.y + rowH * 0.5f;
             for (int g = 0; g < SC::FilterGroupCount; ++g) {
-                textOf(c).text(SC::filter_group_title(g), win.x + rowH * 0.5f, fy + optH * 0.2f, rowH * 0.34f, theme::kDim);
+                textOf(c).text(SC::filter_group_title(g), win.x + rowH * 0.5f, fy + optH * 0.2f, theme::textSmall(rowH), theme::kDim);
                 Rect row = {win.x + rowH * 0.5f + labelW, fy, win.w - labelW - rowH, optH};
                 std::vector<std::string_view> opts;
                 for (int o = 0; o < SC::filter_option_count(g); ++o) opts.push_back(SC::filter_label(g, o));
@@ -315,7 +315,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         const std::string understood = query_dsl::Describe(query_dsl::Parse(ctl.effective_query(queryField.text)));
         const bool plain = understood.find(" \xC2\xB7 ") == std::string::npos && understood.rfind("\"", 0) == 0;
         if (!understood.empty() && !plain) {
-            textOf(c).text("Understood as: " + understood, area.x, y, rowH * 0.34f, theme::kDim);
+            textOf(c).text("Understood as: " + understood, area.x, y, theme::textSmall(rowH), theme::kDim);
             y += rowH * 0.6f;
         }
     }
@@ -343,7 +343,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
 
     // ── Error from the last search, if any ──────────────────────────────────
     if (!ctl.last_error().empty()) {
-        textOf(c).text(ctl.last_error(), area.x, y, rowH * 0.34f, theme::kDanger);
+        textOf(c).text(ctl.last_error(), area.x, y, theme::textSmall(rowH), theme::kDanger);
         y += rowH * 0.7f;
     }
 
@@ -493,9 +493,9 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         if (!recent.empty()) {
             textOf(c).text(ui::text(ui::Text::Recent), tableArea.x, ey, rowH * 0.42f, theme::kDim);
             const char* clr = ui::text(ui::Text::Clear);
-            const float cw = textOf(c).textWidth(clr, rowH * 0.32f);
+            const float cw = textOf(c).textWidth(clr, theme::textSmall(rowH));
             Rect cr = {tableArea.x + tableArea.w - cw - rowH * 0.4f, ey - rowH * 0.1f, cw + rowH * 0.4f, rowH * 0.6f};
-            textOf(c).text(clr, cr.x + rowH * 0.2f, ey, rowH * 0.32f,
+            textOf(c).text(clr, cr.x + rowH * 0.2f, ey, theme::textSmall(rowH),
                            hoveredAction == ActRecentClear ? theme::kText : theme::kAccent);
             hits.push_back({cr, ActRecentClear});
             ey += rowH * 0.8f;
@@ -504,10 +504,10 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
                 Rect row = {tableArea.x, ey, tableArea.w, rowH * 0.8f};
                 const bool hov = hoveredAction == ActRecentPickBase + i;
                 if (hov) c.rect(row.x, row.y, row.w, row.h, theme::kTrack, rowH * 0.1f);
-                textOf(c).text(truncateToWidth(c, recent[(size_t)i], row.w - rowH * 1.4f, rowH * 0.4f, FontStyle::Roman),
+                textOf(c).text(truncateToWidth(c, recent[(size_t)i], row.w - rowH * 1.4f, theme::textBody(rowH), FontStyle::Roman),
                                row.x + rowH * 0.3f, row.y + rowH * 0.2f, rowH * 0.4f, theme::kText);
                 Rect xr = {row.x + row.w - rowH * 0.9f, row.y, rowH * 0.9f, row.h};
-                textOf(c).textCentered("x", xr.x + xr.w * 0.5f, row.y + rowH * 0.2f, rowH * 0.4f,
+                textOf(c).textCentered("x", xr.x + xr.w * 0.5f, row.y + rowH * 0.2f, theme::textBody(rowH),
                                        hoveredAction == ActRecentRemoveBase + i ? theme::kDanger : theme::kDim);
                 hits.push_back({xr, ActRecentRemoveBase + i});     // pushed first: wins over the row under it
                 hits.push_back({row, ActRecentPickBase + i});
@@ -625,24 +625,24 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
 
     // ── Selection panel (right) ─────────────────────────────────────────────
     const Rect panel = {fullArea.x + fullArea.w - panelW, fullArea.y, panelW, fullArea.h};
-    c.rect(panel.x, panel.y, panel.w, panel.h, theme::kPanel, rowH * 0.2f);
+    c.rect(panel.x, panel.y, panel.w, panel.h, theme::kPanel, theme::radius(rowH));
     const float ix = panel.x + rowH * 0.4f, iw = panel.w - rowH * 0.8f;
     float py = panel.y + rowH * 0.4f;
     const auto sum = ctl.selection_summary(quality);
-    textOf(c).text(ui::text(ui::Text::YourSelection), ix, py, rowH * 0.5f, theme::kText);
+    textOf(c).text(ui::text(ui::Text::YourSelection), ix, py, theme::textHeading(rowH), theme::kText);
     {
         const char* label = ui::text(ui::Text::SelectAll);
-        const float lw = textOf(c).textWidth(label, rowH * 0.3f);
+        const float lw = textOf(c).textWidth(label, theme::textSmall(rowH));
         Rect sr = {ix + iw - lw - rowH * 0.2f, py - rowH * 0.05f, lw + rowH * 0.4f, rowH * 0.6f};
-        textOf(c).text(label, sr.x + rowH * 0.2f, py + rowH * 0.1f, rowH * 0.3f,
+        textOf(c).text(label, sr.x + rowH * 0.2f, py + rowH * 0.1f, theme::textSmall(rowH),
                        hoveredAction == ActSelectAll ? theme::kText : theme::kAccent);
         hits.push_back({sr, ActSelectAll});
     }
     py += rowH * 0.8f;
     if (sum.items == 0) {
-        textOf(c).text(ui::text(ui::Text::SpaceToSelect), ix, py, rowH * 0.34f, theme::kDim);
+        textOf(c).text(ui::text(ui::Text::SpaceToSelect), ix, py, theme::textSmall(rowH), theme::kDim);
     } else {
-        textOf(c).text(ui::fmt(ui::Text::SelectedN, sum.items), ix, py, rowH * 0.4f, theme::kAccent);
+        textOf(c).text(ui::fmt(ui::Text::SelectedN, sum.items), ix, py, theme::textBody(rowH), theme::kAccent);
         py += rowH * 0.6f;
         std::string kinds;
         auto add = [&](const char* type, int n) {
@@ -651,11 +651,11 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             kinds += ui::count_kind(type, n);
         };
         add("album", sum.albums); add("track", sum.tracks); add("artist", sum.artists); add("playlist", sum.playlists);
-        textOf(c).text(kinds, ix, py, rowH * 0.32f, theme::kDim);
+        textOf(c).text(kinds, ix, py, theme::textSmall(rowH), theme::kDim);
         py += rowH * 0.55f;
         const std::string total = std::string(ui::text(ui::Text::Total)) + "  " + presenter::format_total_time(sum.total_seconds) +
                                   "  \xC2\xB7  " + (sum.partial ? "\xE2\x89\x88 " : "") + presenter::format_bytes(sum.est_bytes);
-        textOf(c).text(total, ix, py, rowH * 0.34f, theme::kText);
+        textOf(c).text(total, ix, py, theme::textSmall(rowH), theme::kText);
         py += rowH * 0.7f;
         // One line per item; a click removes it. Only as many as fit above the controls.
         const float controlsH = rowH * 4.0f;
@@ -668,7 +668,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             if (hov) c.rect(lr.x, lr.y, lr.w, lr.h, theme::kTrack, rowH * 0.1f);
             std::string t = ln.item.title;
             if (!ln.item.artist.empty()) t += " \xE2\x80\x94 " + ln.item.artist;
-            textOf(c).text(truncateToWidth(c, t, iw - rowH * 1.6f, rowH * 0.3f, FontStyle::Roman),
+            textOf(c).text(truncateToWidth(c, t, iw - rowH * 1.6f, theme::textSmall(rowH), FontStyle::Roman),
                            lr.x + rowH * 0.1f, lr.y + lineH * 0.2f, rowH * 0.3f, theme::kText);
             if (ln.est_bytes)
                 textOf(c).text(presenter::format_bytes(ln.est_bytes), lr.x + lr.w - rowH * 1.4f, lr.y + lineH * 0.22f,
@@ -677,7 +677,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             py += lineH;
         }
         if ((int)sum.lines.size() > fit)
-            textOf(c).text("+" + std::to_string((int)sum.lines.size() - fit), ix, py, rowH * 0.3f, theme::kDim);
+            textOf(c).text("+" + std::to_string((int)sum.lines.size() - fit), ix, py, theme::textSmall(rowH), theme::kDim);
     }
     // Controls pinned to the bottom of the panel.
     {
@@ -702,7 +702,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
     hits.push_back({dlRect, ActDownloadSelected});
     Rect clr = {ix, panel.y + panel.h - rowH * 0.8f, iw, rowH * 0.6f};
     if (sum.items) {
-        textOf(c).textCentered(ui::text(ui::Text::Clear), clr.x + clr.w * 0.5f, clr.y + clr.h * 0.15f, rowH * 0.32f,
+        textOf(c).textCentered(ui::text(ui::Text::Clear), clr.x + clr.w * 0.5f, clr.y + clr.h * 0.15f, theme::textSmall(rowH),
                                hoveredAction == ActClearSelection ? theme::kText : theme::kDim);
         hits.push_back({clr, ActClearSelection});
     }
@@ -905,7 +905,7 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         ry += rowH * 1.6f;
 
         if (!ctl.last_error().empty()) {
-            textOf(c).text(ctl.last_error(), rightCol.x, ry, rowH * 0.32f, theme::kDanger);
+            textOf(c).text(ctl.last_error(), rightCol.x, ry, theme::textSmall(rowH), theme::kDanger);
             ry += rowH * 0.9f;
         }
 
@@ -945,7 +945,7 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
 
         std::string status = ctl.backup_status();
         if (!status.empty())
-            textOf(c).text(status, rightCol.x, ry, rowH * 0.3f, theme::kDim);
+            textOf(c).text(status, rightCol.x, ry, theme::textSmall(rowH), theme::kDim);
         ry += rowH;
     }
 
