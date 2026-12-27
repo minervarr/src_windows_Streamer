@@ -233,7 +233,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             const std::string label = std::string(SC::filter_label(g, ctl.filter(g))) + "  x";
             const float lw = textOf(c).textWidth(label, theme::textSmall(rowH)) + rowH * 0.6f;
             Rect chip = {cx, y, lw, ch};
-            c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActFilterBase + g * 100 ? theme::kTrack : theme::kPanel, ch * 0.5f);
+            c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActFilterBase + g * 100 ? theme::kTrack : theme::kPanel, ch * 0.25f);
             textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + ch * 0.2f, theme::textSmall(rowH), theme::kAccent);
             hits.push_back({chip, ActFilterBase + g * 100});   // option 0 = Any = removes this filter
             cx += lw + rowH * 0.2f;
@@ -517,7 +517,8 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         }
         textOf(c).text(ui::text(ui::Text::YouCanJustSayIt), tableArea.x, ey, rowH * 0.42f, theme::kDim);
         ey += rowH * 0.7f;
-        textOf(c).text(ui::text(ui::Text::NamesJustWork) + std::string("  miles davis  \xC2\xB7  AC/DC  \xC2\xB7  Jay-Z  \xC2\xB7  beyonce"),
+        textOf(c).text(truncateToWidth(c, ui::text(ui::Text::NamesJustWork) + std::string("  miles davis  \xC2\xB7  AC/DC  \xC2\xB7  Jay-Z  \xC2\xB7  beyonce"),
+                                       tableArea.w - rowH * 0.4f, rowH * 0.32f, FontStyle::Roman),
                        tableArea.x, ey, rowH * 0.32f, theme::kDim);
         ey += rowH * 0.7f;
         float cx = tableArea.x;
@@ -526,7 +527,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             const float lw = textOf(c).textWidth(label, rowH * 0.36f) + rowH * 0.7f;
             if (cx + lw > tableArea.x + tableArea.w) { cx = tableArea.x; ey += rowH * 0.8f; }
             Rect chip = {cx, ey, lw, rowH * 0.7f};
-            c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActExampleBase + i ? theme::kTrack : theme::kPanel, chip.h * 0.5f);
+            c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActExampleBase + i ? theme::kTrack : theme::kPanel, chip.h * 0.25f);
             textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + rowH * 0.17f, rowH * 0.36f, theme::kText);
             hits.push_back({chip, ActExampleBase + i});
             cx += lw + rowH * 0.25f;
