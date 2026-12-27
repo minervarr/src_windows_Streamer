@@ -1182,6 +1182,16 @@ int StreamerApp::run(const Options& opts) {
     effects.copy_text = [this](const std::string& t) { host_->setClipboardText(t); };
     effects.accounts_changed = [&] { syncAccounts(); };
     presenter::AppActions app(accountPool, searchCtl, libraryCtl, settingsCtl, dlQueue, effects);
+    if (!opts.captureScreens.empty() && opts.captureScreens[0] == "downloads" && opts.captureDemoRows > 0) {   // capture only: fake jobs, no network
+        dlQueue.set_runner([](const presenter::QueueItem& it, const std::function<void(const dl::Progress&)>&) {
+            return it.id.back() != '2';   // one job fails so the Retry row is visible
+        });
+        std::vector<presenter::QueueItem> demo;
+        for (int i = 0; i < opts.captureDemoRows; ++i)
+            demo.push_back({"demo" + std::to_string(i), i % 2 ? "Kind of Blue \xE2\x80\x94 Miles Davis" : "A Love Supreme \xE2\x80\x94 John Coltrane", "album", 0});
+        dlQueue.enqueue({}, demo);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    }
 
     // An alias, not an object: the FrameInput belongs to FrameInputView, which
     // is what the host's callbacks pour into. Binding a reference here is what

@@ -49,16 +49,24 @@ void draw_downloads(Canvas& c, const Rect& area, const presenter::QueueSnapshot&
     y += rowH * 0.6f;
 
     const float rh = rowH * 1.15f;
+    // APA-style list: rule above the header, rule under it, rule under the last row; no vertical lines.
+    const float rule = std::max(1.0f, rowH * 0.035f), hh = rowH * 0.9f;
+    c.rect(area.x, y, area.w, rule * 1.5f, theme::kText);
+    textOf(c).textStyled("Status", area.x + rowH * 0.3f, y + (hh - rowH * 0.4f) * 0.5f, rowH * 0.4f, theme::kText, FontStyle::Bold);
+    textOf(c).textStyled("Title", area.x + rowH * 3.4f, y + (hh - rowH * 0.4f) * 0.5f, rowH * 0.4f, theme::kText, FontStyle::Bold);
+    c.rect(area.x, y + hh - rule, area.w, rule, theme::kText);
+    y += hh;
+    const float tableEnd = y;
+    (void)tableEnd;
     for (size_t i = 0; i < snap.jobs.size() && y + rh <= area.y + area.h; ++i) {
         const auto& j = snap.jobs[i];
-        c.rect(area.x, y + rh - std::max(1.0f, rowH * 0.03f), area.w, std::max(1.0f, rowH * 0.03f), theme::kTrack);
         const char* st = j.status == JobStatus::Running ? ui::text(ui::Text::Downloading)
                        : j.status == JobStatus::Waiting ? ui::text(ui::Text::Waiting)
                        : j.status == JobStatus::Done    ? ui::text(ui::Text::Done)
                                                         : ui::text(ui::Text::FailedLabel);
         const Color col = j.status == JobStatus::Failed ? theme::kDanger
                         : j.status == JobStatus::Done   ? theme::kAccent : theme::kText;
-        textOf(c).text(st, area.x + rowH * 0.3f, y + rh * 0.3f, rowH * 0.34f, col);
+        textOf(c).text(st, area.x + rowH * 0.3f, y + rh * 0.2f, rowH * 0.4f, col);
         const float tx = area.x + rowH * 3.4f;
         textOf(c).text(truncateToWidth(c, j.item.title, area.w - rowH * 9.0f, rowH * 0.4f, FontStyle::Roman), tx,
                        y + rh * 0.16f, rowH * 0.4f, theme::kText);
@@ -78,8 +86,9 @@ void draw_downloads(Canvas& c, const Rect& area, const presenter::QueueSnapshot&
                           theme::ButtonKind::Secondary, btnState(hoveredAction, pointerDown, action), b.h * 0.2f);
             hits.push_back({b, action});
         }
-        y += rh + rowH * 0.15f;
+        y += rh;
     }
+    c.rect(area.x, y - rule * 0.5f, area.w, rule * 1.5f, theme::kText);
 }
 
 } // namespace gui
