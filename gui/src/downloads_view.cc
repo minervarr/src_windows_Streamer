@@ -24,7 +24,7 @@ void draw_downloads(Canvas& c, const Rect& area, const presenter::QueueSnapshot&
     textOf(c).text(ui::text(ui::Text::NavDownloads), area.x, area.y, rowH * 0.7f, theme::kText);
     const float bh = rowH * 1.0f, bw = rowH * 4.2f;
     Rect clr = {area.x + area.w - bw, area.y, bw, bh};
-    Rect opn = {clr.x - bw - rowH * 0.25f, area.y, bw, bh};
+    Rect opn = {clr.x - bw - theme::gap(rowH), area.y, bw, bh};
     theme::button(c, opn.x, opn.y, opn.w, opn.h, ui::text(ui::Text::OpenFolder), theme::ButtonKind::Secondary,
                   btnState(hoveredAction, pointerDown, ActDlOpenFolder), bh * 0.2f);
     theme::button(c, clr.x, clr.y, clr.w, clr.h, ui::text(ui::Text::ClearFinished), theme::ButtonKind::Secondary,

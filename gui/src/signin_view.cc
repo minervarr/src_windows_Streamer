@@ -36,7 +36,7 @@ void draw_signin(Canvas& c, const Rect& area, const widgets::TextFieldState fiel
     widgets::drawTextField(c, pr, maskedCopy(fields[FieldPassword]), focusedField == FieldPassword,
                            ui::text(ui::Text::Password), theme::kTextField);
     hits.push_back({pr, ActFieldFocusBase + FieldPassword});
-    y += fh + rowH * 0.5f;
+    y += fh + theme::pad(rowH);
     Rect br = {x, y, w, fh * 1.1f};
     const bool hov = hoveredAction == ActLoginWithPassword;
     theme::button(c, br.x, br.y, br.w, br.h, ui::text(ui::Text::SignIn), theme::ButtonKind::Primary,

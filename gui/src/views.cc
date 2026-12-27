@@ -264,10 +264,10 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             }), hits.end());
             textOf(c).occlude(win.x, win.y, win.w, win.h);
             c.rect(win.x, win.y, win.w, win.h, theme::kPanel, rowH * 0.3f);
-            float fy = win.y + rowH * 0.5f;
+            float fy = win.y + theme::pad(rowH);
             for (int g = 0; g < SC::FilterGroupCount; ++g) {
-                textOf(c).text(SC::filter_group_title(g), win.x + rowH * 0.5f, fy + optH * 0.2f, theme::textSmall(rowH), theme::kDim);
-                Rect row = {win.x + rowH * 0.5f + labelW, fy, win.w - labelW - rowH, optH};
+                textOf(c).text(SC::filter_group_title(g), win.x + theme::pad(rowH), fy + optH * 0.2f, theme::textSmall(rowH), theme::kDim);
+                Rect row = {win.x + theme::pad(rowH) + labelW, fy, win.w - labelW - rowH, optH};
                 std::vector<std::string_view> opts;
                 for (int o = 0; o < SC::filter_option_count(g); ++o) opts.push_back(SC::filter_label(g, o));
                 widgets::drawSegmented(c, row, opts, ctl.filter(g), theme::kSegmented);
@@ -276,8 +276,8 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
                 fy += optH + gap;
             }
             const float bh = rowH * 0.9f, bw = rowH * 5.0f;
-            Rect clr = {win.x + rowH * 0.5f, win.y + win.h - bh - rowH * 0.4f, bw, bh};
-            Rect done = {win.x + win.w - bw - rowH * 0.5f, clr.y, bw, bh};
+            Rect clr = {win.x + theme::pad(rowH), win.y + win.h - bh - rowH * 0.4f, bw, bh};
+            Rect done = {win.x + win.w - bw - theme::pad(rowH), clr.y, bw, bh};
             theme::button(c, clr.x, clr.y, clr.w, clr.h, ui::text(ui::Text::ClearAll), theme::ButtonKind::Secondary,
                           btnState(hoveredAction, pointer.down, ActClearFilters), bh * 0.2f);
             theme::button(c, done.x, done.y, done.w, done.h, ui::text(ui::Text::Done), theme::ButtonKind::Primary,
@@ -530,7 +530,7 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
             c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActExampleBase + i ? theme::kTrack : theme::kPanel, chip.h * 0.25f);
             textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + rowH * 0.17f, rowH * 0.36f, theme::kText);
             hits.push_back({chip, ActExampleBase + i});
-            cx += lw + rowH * 0.25f;
+            cx += lw + theme::gap(rowH);
         }
     }
     // Rows already on disk (see SearchController::refresh_downloaded) get a
@@ -578,8 +578,8 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
                 if (!cellIsTruncated(c, raw, cell.w, rowH)) break;
 
                 float t = table.popupT.value();
-                float popupSize = rowH * 0.5f;
-                float popupPad = rowH * 0.25f;
+                float popupSize = theme::pad(rowH);
+                float popupPad = theme::gap(rowH);
                 float popupW = textOf(c).textWidth(raw, popupSize) + popupPad * 2.0f;
                 float popupH = rowH * 1.1f;
                 float px = std::clamp(cell.x, tableArea.x, tableArea.x + tableArea.w - popupW);

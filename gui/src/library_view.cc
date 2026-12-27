@@ -53,7 +53,7 @@ Grid gridFor(const Rect& gridArea, int albumCount, float rowH) {
 // the first row and the buttons wrap to a second one.
 bool wrapFilterRow(float areaW, float rowH) {
     const float ffW = std::min(areaW * 0.28f, rowH * 9.0f);
-    return ffW + rowH * 0.5f + 3 * (rowH * 2.5f) + rowH * 0.5f + rowH * 3.4f + rowH * 2.7f > areaW;
+    return ffW + theme::pad(rowH) + 3 * (rowH * 2.5f) + theme::pad(rowH) + rowH * 3.4f + rowH * 2.7f > areaW;
 }
 
 Rect gridAreaFor(const Rect& area, float rowH) {
@@ -223,7 +223,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     // Buttons, right-aligned: Refresh / Select all / Clear / Delete.
     const float btnH = rowH * 1.1f;
     const float btnW = std::min(area.w * 0.15f, rowH * 4.2f);
-    const float btnGap = rowH * 0.25f;
+    const float btnGap = theme::gap(rowH);
     const float btnY = area.y;
     const float radius = btnH * 0.2f;
     struct HeaderBtn { const char* label; int action; theme::ButtonKind kind; bool disabled; };
@@ -251,7 +251,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         widgets::drawTextField(c, ff, filterField, true, ui::text(ui::Text::FilterLibrary), theme::kTextField);
         hits.push_back({ff, ActLibFilterClick});
         const float sw = rowH * (wrap ? 1.9f : 2.3f), g2 = rowH * 0.2f;
-        float x = wrap ? area.x : ff.x + ff.w + rowH * 0.5f;
+        float x = wrap ? area.x : ff.x + ff.w + theme::pad(rowH);
         const float by = wrap ? ry + rh + rowH * 0.3f : ry;
         auto b = [&](const char* label, int action, bool active, bool disabled) {
             theme::button(c, x, by, sw, rh, label, active ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
@@ -262,7 +262,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
         b(ui::text(ui::Text::ColTitle), ActLibSortTitle, ctl.sort_column() == libmgr::LibraryController::SortBy::Title, false);
         b(ui::text(ui::Text::ColArtist), ActLibSortArtist, ctl.sort_column() == libmgr::LibraryController::SortBy::Artist, false);
         b(ui::text(ui::Text::ColSize), ActLibSortSize, ctl.sort_column() == libmgr::LibraryController::SortBy::Size, false);
-        x += wrap ? 0.0f : rowH * 0.5f;
+        x += wrap ? 0.0f : theme::pad(rowH);
         const bool one = librarySingleSelection(ctl) >= 0;
         const float aw = rowH * (wrap ? 2.8f : 3.4f);
         theme::button(c, x, by, aw, rh, std::string(ui::text(ui::Text::Actions)) + " ...",
@@ -472,7 +472,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
     c.rect(px, py, panelW, panelH, theme::kPanel, theme::radius(rowH));
 
     const float padX = rowH * 0.7f;
-    float ty = py + rowH * 0.5f;
+    float ty = py + theme::pad(rowH);
     char headline[160];
     std::snprintf(headline, sizeof(headline), "Delete %zu album%s?", ctl.selection_count(),
                   ctl.selection_count() == 1 ? "" : "s");
@@ -498,7 +498,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
 
     const float mBtnW = (panelW - padX * 2.0f - rowH * 0.4f) * 0.5f;
     const float mBtnH = rowH * 1.2f;
-    const float mBtnY = py + panelH - mBtnH - rowH * 0.5f;
+    const float mBtnY = py + panelH - mBtnH - theme::pad(rowH);
     theme::button(c, px + padX, mBtnY, mBtnW, mBtnH, "Cancel", theme::ButtonKind::Secondary,
                   btnState(hoveredAction, pointerDown, ActLibCancelDelete), radius);
     hits.push_back({{px + padX, mBtnY, mBtnW, mBtnH}, ActLibCancelDelete});

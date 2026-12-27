@@ -1908,7 +1908,7 @@ int StreamerApp::run(const Options& opts) {
                     const bool hov = hoveredAction == kActNavSearch + (i == 0 ? 0 : i == 1 ? 2 : i == 2 ? 3 : 1);
                     if (on) canvas.rect(nr.x, nr.y, nr.w, nr.h, theme::kPanel, nr.h * 0.2f);
                     else if (hov) canvas.rect(nr.x, nr.y, nr.w, nr.h, theme::kTrack, nr.h * 0.2f);
-                    textOf(canvas).text(ui::text(names[i]), nr.x + rowH * 0.5f, nr.y + nr.h * 0.28f, rowH * 0.44f,
+                    textOf(canvas).text(ui::text(names[i]), nr.x + theme::pad(rowH), nr.y + nr.h * 0.28f, rowH * 0.44f,
                                         on ? theme::kAccent : theme::kText);
                 }
                 // The region and account that answer, always in view (the picker itself stays under the search field).

@@ -70,7 +70,7 @@ std::vector<widgets::TableRow> drawApaTable(Canvas& c, const Rect& area, const s
         for (size_t i = 0; i < cols.size() && i < colRects.size(); ++i) {
             const Rect& r = colRects[i];
             if (i == 0) {
-                const float cx = r.x + r.w * 0.5f, cy = ry + rowH * 0.5f;
+                const float cx = r.x + r.w * 0.5f, cy = ry + theme::pad(rowH);
                 if (owned) theme::ownedIcon(c, cx, cy, side);
                 else theme::checkbox(c, cx, cy, side, sel, row == hoverRow);
                 continue;
