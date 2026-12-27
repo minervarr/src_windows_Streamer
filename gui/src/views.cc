@@ -26,9 +26,9 @@ const std::vector<widgets::TableColumn>& searchTableColumns() {
     // the order they are DROPPED in when the window is too narrow to pay for
     // them — see searchTableColumnsFor() — so it is load-bearing, not cosmetic.
     static const std::vector<widgets::TableColumn> cols = {
-        {"Sel", 0.5f}, {"Title", 2.2f}, {"Artist", 1.6f}, {"Label", 1.3f},
-        {"Date", 0.8f}, {"Duration", 0.8f}, {"Genre", 1.0f}, {"Hi-Res", 0.7f},
-        {"Explicit", 0.8f}, {"Type", 0.8f}, {"Country", 0.8f},
+        {"Sel", 0.5f}, {"Title", 2.2f}, {"Artist", 1.6f}, {"Album", 1.6f}, {"Year", 0.6f},
+        {"Time", 0.7f}, {"Quality", 0.9f}, {"Label", 1.2f}, {"Genre", 1.0f}, {"Explicit", 0.8f},
+        {"Type", 0.8f}, {"Country", 0.8f}, {"Date", 0.8f},
     };
     return cols;
 }
@@ -87,14 +87,16 @@ std::string cellForResult(const search::SearchController& ctl, int row, int col)
         case 0:  return ctl.is_downloaded(row) ? "\xE2\x9C\x93 Tuyo" : (ctl.is_selected(row) ? "[x]" : "[ ]");
         case 1:  return r.title;
         case 2:  return r.artist;
-        case 3:  return r.label;
-        case 4:  return r.date;
+        case 3:  return r.album;
+        case 4:  return r.year > 0 ? std::to_string(r.year) : std::string();
         case 5:  return search::fmt_duration(r.duration);
-        case 6:  return r.genre;
-        case 7:  return r.hires ? "yes" : "no";
-        case 8:  return r.explicit_ ? "yes" : "no";
-        case 9:  return r.type;
-        case 10: return r.country;
+        case 6:  return r.hires ? "Hi-Res" : "";
+        case 7:  return r.label;
+        case 8:  return r.genre;
+        case 9:  return r.explicit_ ? "yes" : "no";
+        case 10: return r.type;
+        case 11: return r.country;
+        case 12: return r.date;
         default: return "";
     }
 }
@@ -107,14 +109,16 @@ search::SortColumn sortColumnForIndex(int col) {
     switch (col) {
         case 1: return SC::Title;
         case 2: return SC::Artist;
-        case 3: return SC::Label;
-        case 4: return SC::Date;
+        case 3: return SC::Album;
+        case 4: return SC::Year;
         case 5: return SC::Duration;
-        case 6: return SC::Genre;
-        case 7: return SC::HiRes;
-        case 8: return SC::Explicit;
-        case 9: return SC::Type;
-        case 10: return SC::Country;
+        case 6: return SC::HiRes;
+        case 7: return SC::Label;
+        case 8: return SC::Genre;
+        case 9: return SC::Explicit;
+        case 10: return SC::Type;
+        case 11: return SC::Country;
+        case 12: return SC::Date;
         default: return SC::None;
     }
 }
@@ -122,10 +126,10 @@ search::SortColumn sortColumnForIndex(int col) {
 int indexForSortColumn(search::SortColumn sc) {
     using SC = search::SortColumn;
     switch (sc) {
-        case SC::Title: return 1; case SC::Artist: return 2; case SC::Label: return 3;
-        case SC::Date: return 4; case SC::Duration: return 5; case SC::Genre: return 6;
-        case SC::HiRes: return 7; case SC::Explicit: return 8; case SC::Type: return 9;
-        case SC::Country: return 10; default: return -1;
+        case SC::Title: return 1; case SC::Artist: return 2; case SC::Album: return 3;
+        case SC::Year: return 4; case SC::Duration: return 5; case SC::HiRes: return 6;
+        case SC::Label: return 7; case SC::Genre: return 8; case SC::Explicit: return 9;
+        case SC::Type: return 10; case SC::Country: return 11; case SC::Date: return 12; default: return -1;
     }
 }
 
@@ -219,6 +223,30 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
         for (size_t i = 0; i < countryOptions.size(); i++)
             hits.push_back({countryRects[i], ActCountryPickerBase + (int)i});
         y += countryRow.h + pad;
+    }
+
+    // ── Active filters as chips (x removes one), plus the result count ───────────
+    if (ctl.active_filter_count() > 0 || !ctl.results().empty()) {
+        using SC = search::SearchController;
+        float cx = area.x;
+        const float ch = rowH * 0.7f;
+        for (int g = 0; g < SC::FilterGroupCount; ++g) {
+            if (ctl.filter(g) == 0) continue;
+            const std::string label = std::string(SC::filter_label(g, ctl.filter(g))) + "  x";
+            const float lw = textOf(c).textWidth(label, rowH * 0.32f) + rowH * 0.6f;
+            Rect chip = {cx, y, lw, ch};
+            c.rect(chip.x, chip.y, chip.w, chip.h, hoveredAction == ActFilterBase + g * 100 ? theme::kTrack : theme::kPanel, ch * 0.5f);
+            textOf(c).textCentered(label, chip.x + chip.w * 0.5f, chip.y + ch * 0.2f, rowH * 0.32f, theme::kAccent);
+            hits.push_back({chip, ActFilterBase + g * 100});   // option 0 = Any = removes this filter
+            cx += lw + rowH * 0.2f;
+        }
+        if (ctl.active_filter_count() > 0) {
+            textOf(c).text(ui::text(ui::Text::Clear), cx + rowH * 0.1f, y + ch * 0.2f, rowH * 0.32f, theme::kDim);
+            hits.push_back({{cx, y, rowH * 1.6f, ch}, ActClearFilters});
+        }
+        const std::string n = ui::fmt(ui::Text::ResultsN, (int)ctl.results().size());
+        textOf(c).text(n, area.x + area.w - textOf(c).textWidth(n, rowH * 0.32f), y + ch * 0.2f, rowH * 0.32f, theme::kDim);
+        y += ch + pad;
     }
 
     // ── Button filters: choose instead of typing ─────────────────────────────

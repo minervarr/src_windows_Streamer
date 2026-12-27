@@ -750,13 +750,13 @@ int run_selftest() {
     // must give the same answer whatever is running it.
     {
         const size_t all = gui::searchTableColumns().size();
-        check(all == 11, "the search table defines eleven columns");
+        check(all == 13, "the search table defines thirteen columns");
 
         // A desktop window affords every column.
         check(gui::searchTableColumnsFor(1920.0f).size() == all,
               "1920px shows every column");
-        check(gui::searchTableColumnsFor(1280.0f).size() == all,
-              "1280px still shows every column");
+        check(gui::searchTableColumnsFor(1280.0f).size() >= 7,
+              "1280px still shows Sel, Title, Artist, Album, Year, Time and Quality");
 
         // A phone upright does not, and drops rather than squeezing: eleven
         // across 720px gives the first one 32px, which draws an ellipsis and
