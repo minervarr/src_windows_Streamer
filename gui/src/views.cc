@@ -486,8 +486,10 @@ void draw_search(Canvas& c, const Rect& fullArea, const search::SearchController
     }
     // ── Nothing searched yet: recent searches and things you can just say ────
     if (ctl.results().empty() && ctl.last_error().empty()) {
-        textOf(c).occlude(tableArea.x, tableArea.y, tableArea.w, tableArea.h);
-        c.rect(tableArea.x, tableArea.y, tableArea.w, tableArea.h, theme::kBackground);
+        // Cover a little beyond the table: its rules and rows are antialiased and leave faint marks on the exact edge.
+        const float cv = rowH * 0.15f;
+        textOf(c).occlude(tableArea.x - cv, tableArea.y - cv, tableArea.w + 2 * cv, tableArea.h + 2 * cv);
+        c.rect(tableArea.x - cv, tableArea.y - cv, tableArea.w + 2 * cv, tableArea.h + 2 * cv, theme::kBackground);
         float ey = tableArea.y + rowH * 0.3f;
         const auto recent = ctl.recent().list();
         if (!recent.empty()) {
