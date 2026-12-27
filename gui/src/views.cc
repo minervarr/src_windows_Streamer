@@ -28,8 +28,8 @@ const std::vector<widgets::TableColumn>& searchTableColumns() {
     // the order they are DROPPED in when the window is too narrow to pay for
     // them — see searchTableColumnsFor() — so it is load-bearing, not cosmetic.
     static const std::vector<widgets::TableColumn> cols = {
-        {"Sel", 0.5f}, {"Title", 2.2f}, {"Artist", 1.6f}, {"Album", 1.6f}, {"Year", 0.85f},
-        {"Time", 0.95f}, {"Quality", 1.15f}, {"Label", 1.2f}, {"Genre", 1.0f}, {"Explicit", 0.8f},
+        {"Sel", 0.5f}, {"Title", 2.2f}, {"Artist", 1.6f}, {"Album", 1.6f}, {"Year", 1.0f},
+        {"Time", 1.05f}, {"Quality", 1.15f}, {"Label", 1.2f}, {"Genre", 1.0f}, {"Explicit", 0.8f},
         {"Type", 0.8f}, {"Country", 0.8f}, {"Date", 0.8f},
     };
     return cols;
