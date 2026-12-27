@@ -42,7 +42,7 @@ void draw_signin(Canvas& c, const Rect& area, const widgets::TextFieldState fiel
     theme::button(c, br.x, br.y, br.w, br.h, ui::text(ui::Text::SignIn), theme::ButtonKind::Primary,
                   {hov, hov && pointerDown, false}, br.h * 0.2f);
     hits.push_back({br, ActLoginWithPassword});
-    y += br.h + rowH * 0.4f;
+    y += br.h + theme::pad(rowH);
     if (!error.empty()) {
         textOf(c).textCentered(error, x + w * 0.5f, y, theme::textSmall(rowH), theme::kDanger);
         y += rowH * 0.7f;
