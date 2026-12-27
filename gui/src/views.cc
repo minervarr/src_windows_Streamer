@@ -779,9 +779,14 @@ float draw_settings(Canvas& c, const Rect& area, const settings::SettingsControl
         const auto& accts = ctl.accounts();
         for (size_t i = 0; i < accts.size(); i++) labels.push_back(accountLabel(accts[i], (int)i));
         Rect listArea = {leftCol.x, ly, leftCol.w, rowH * 3.2f};
-        auto rows = widgets::drawScrollList(c, listArea, labels, ctl.current_account_index(),
-                                            0.0f, rowH, accountListHover, widgets::kTextFree,
-                                            theme::kScrollList);
+        // The widget's own backing box uses a large corner; draw ours with the shared radius and let the list be transparent.
+        c.rect(listArea.x, listArea.y, listArea.w, listArea.h, theme::kPanel, theme::radius(rowH));
+        widgets::ScrollListStyle listStyle = theme::kScrollList;
+        listStyle.background = {0, 0, 0, 0};
+        listStyle.radius = theme::radius(rowH);
+        Rect listInner = {listArea.x + rowH * 0.1f, listArea.y + rowH * 0.1f, listArea.w - rowH * 0.2f, listArea.h - rowH * 0.2f};
+        auto rows = widgets::drawScrollList(c, listInner, labels, ctl.current_account_index(),
+                                            0.0f, rowH, accountListHover, widgets::kTextFree, listStyle);
         for (auto& lr : rows) hits.push_back({lr.rect, ActAccountListBase + lr.index});
         ly += listArea.h + pad;
 
