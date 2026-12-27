@@ -1085,6 +1085,23 @@ int StreamerApp::run(const Options& opts) {
         libraryCtl.set_root(captureLibraryRoot.empty()
                                 ? settingsCtl.config().settings.download_dir.string()
                                 : captureLibraryRoot);
+        if (captureLibraryRoot.rfind("demo", 0) == 0) {   // capture only: invented albums, no disk
+            static const char* kT[] = {"Kind of Blue", "A Love Supreme", "Waltz for Debby", "Head Hunters", "Discovery", "Blue Train"};
+            static const char* kA[] = {"Miles Davis", "John Coltrane", "Bill Evans", "Herbie Hancock", "Daft Punk", "John Coltrane"};
+            std::vector<library::AlbumEntry> demo;
+            for (int i = 0; i < 14; ++i) {
+                library::AlbumEntry a;
+                a.id = "demo" + std::to_string(i);
+                a.title = kT[i % 6];
+                a.artist_name = kA[i % 6];
+                a.tracks_count = 6 + i % 5;
+                a.files_on_disk = i % 4 == 3 ? 4 : 6 + i % 5;
+                a.bytes_on_disk = (int64_t)(180 + i * 37) * 1024 * 1024;
+                demo.push_back(a);
+            }
+            libraryCtl.set_albums(std::move(demo));
+            if (captureLibraryRoot == "demo-list" && !gui::libraryListMode()) gui::toggleLibraryListMode();
+        } else
         libraryCtl.reload();
         coverCache.clear();
         libraryScrollPx = 0.0f;
@@ -1107,7 +1124,7 @@ int StreamerApp::run(const Options& opts) {
     size_t captureIdx = 0;
     auto applyCaptureScreen = [&](const std::string& name) {
         if (name == "settings")     activeScreen = Screen::Settings;
-        else if (name == "library") activeScreen = Screen::Library;
+        else if (name == "library") { activeScreen = Screen::Library; if (!libraryLoaded) reloadLibrary(); }
         else if (name == "downloads") activeScreen = Screen::Downloads;
         else if (name == "signin") activeScreen = Screen::SignIn;
         else                        activeScreen = Screen::Search;
@@ -1385,6 +1402,7 @@ int StreamerApp::run(const Options& opts) {
             }
 
             if (activeScreen == Screen::Library) {
+                if (hit.action == gui::ActLibViewToggle) { gui::toggleLibraryListMode(); continue; }
                 if (hit.action >= gui::ActLibTileBase) {
                     libraryCtl.toggle_selected(hit.action - gui::ActLibTileBase);
                 } else if (hit.action == gui::ActLibDeleteSelected) {

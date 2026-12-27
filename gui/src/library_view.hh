@@ -41,8 +41,12 @@ enum LibraryAction : int {
     ActLibCopyPath,
     ActLibRedownload,
     ActLibMenuToggle,
+    ActLibViewToggle,       // grid of covers <-> APA-style list
     ActLibTileBase = 100,   // + tile index (toggles selection)
 };
+
+bool libraryListMode();
+void toggleLibraryListMode();
 
 // Album covers uploaded as GPU textures, keyed by album id.
 //

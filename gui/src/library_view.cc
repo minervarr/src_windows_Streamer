@@ -1,4 +1,5 @@
 #include "library_view.hh"
+#include "table_apa.hh"
 #include "ui_text.hh"
 #include "theme.hh"
 
@@ -17,6 +18,7 @@
 namespace gui {
 
 namespace {
+bool gListMode = false;
 
 // Grid geometry, derived in one place so draw_library and
 // libraryContentHeight can never disagree about how tall the content is.
@@ -51,7 +53,7 @@ Grid gridFor(const Rect& gridArea, int albumCount, float rowH) {
 // the first row and the buttons wrap to a second one.
 bool wrapFilterRow(float areaW, float rowH) {
     const float ffW = std::min(areaW * 0.28f, rowH * 9.0f);
-    return ffW + rowH * 0.5f + 3 * (rowH * 2.5f) + rowH * 0.5f + rowH * 3.4f > areaW;
+    return ffW + rowH * 0.5f + 3 * (rowH * 2.5f) + rowH * 0.5f + rowH * 3.4f + rowH * 2.7f > areaW;
 }
 
 Rect gridAreaFor(const Rect& area, float rowH) {
@@ -90,6 +92,9 @@ void drawNoArtwork(Canvas& c, float x, float y, float side, float rowH) {
 }
 
 } // namespace
+
+bool libraryListMode() { return gListMode; }
+void toggleLibraryListMode() { gListMode = !gListMode; }
 
 // ── CoverCache ──────────────────────────────────────────────────────────────
 
@@ -184,6 +189,7 @@ int librarySingleSelection(const libmgr::LibraryController& ctl) {
 }
 
 float libraryContentHeight(const Rect& area, int albumCount, float rowH) {
+    if (gListMode) return (albumCount + 1) * rowH;
     return gridFor(gridAreaFor(area, rowH), albumCount, rowH).contentH;
 }
 
@@ -263,6 +269,12 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
                       ctl.menu_open() ? theme::ButtonKind::Primary : theme::ButtonKind::Secondary,
                       btnState(hoveredAction, pointerDown, ActLibMenuToggle, !one), rh * 0.2f);
         if (one) hits.push_back({{x, by, aw, rh}, ActLibMenuToggle});
+        {
+            const float vw = rowH * 2.5f, vx = x + aw + g2;
+            theme::button(c, vx, by, vw, rh, gListMode ? "Grid" : "List", theme::ButtonKind::Secondary,
+                          btnState(hoveredAction, pointerDown, ActLibViewToggle), rh * 0.2f);
+            hits.push_back({{vx, by, vw, rh}, ActLibViewToggle});
+        }
         menuAnchor = {x, by + rh + rowH * 0.1f, rowH * 6.5f, 0.0f};
     }
 
@@ -280,6 +292,30 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
                        theme::kDim);
     } else {
         c.setClip(grid.x, grid.y, grid.w, grid.h);
+        if (gListMode) {
+            static const std::vector<widgets::TableColumn> cols = {{"Sel", 0.5f}, {"Title", 3.0f}, {"Artist", 2.2f}, {"Tracks", 0.9f}, {"Size", 1.0f}};
+            auto cell = [&](int row, int col) -> std::string {
+                const auto& a = albums[(size_t)vis[(size_t)row]];
+                switch (col) {
+                    case 1: return a.title;
+                    case 2: return a.artist_name;
+                    case 3: return std::to_string(a.files_on_disk) + "/" + std::to_string(a.tracks_count.value_or(a.files_on_disk));
+                    case 4: return libmgr::format_bytes(a.bytes_on_disk);
+                }
+                return std::string();
+            };
+            ApaRows apa;
+            apa.selected = [&](int row) { return ctl.is_selected(vis[(size_t)row]); };
+            apa.selectableCount = (int)vis.size();
+            for (int v : vis) if (ctl.is_selected(v)) ++apa.selectedCount;
+            const int hov = hoveredAction >= ActLibTileBase ? hoveredAction - ActLibTileBase : -1;
+            int hoverRow = -1;
+            for (size_t k = 0; k < vis.size(); ++k) if (vis[k] == hov) hoverRow = (int)k;
+            auto rowsDrawn = drawApaTable(c, {grid.x, grid.y, grid.w, grid.h}, cols, cell, (int)vis.size(), -1, true,
+                                          scrollPx, rowH, hoverRow, -1, nullptr, apa);
+            for (auto& vr : rowsDrawn) hits.push_back({vr.rect, ActLibTileBase + vis[(size_t)vr.index]});
+            c.clearClip();
+        } else {
         const int coverPx = std::max(64, static_cast<int>(g.tileW));
 
         for (size_t k = 0; k < vis.size(); k++) {
@@ -360,6 +396,7 @@ void draw_library(Canvas& c, const Rect& area, const libmgr::LibraryController& 
                           incomplete ? theme::kDanger : theme::kDim);
 
             hits.push_back({{tx, ty, g.tileW, g.tileH}, ActLibTileBase + static_cast<int>(i)});
+        }
         }
         c.clearClip();
     }

@@ -8,7 +8,7 @@
 
 namespace gui {
 
-bool apaIsNumeric(const std::string& label) { return label == "Year" || label == "Time" || label == "Size"; }
+bool apaIsNumeric(const std::string& label) { return label == "Year" || label == "Time" || label == "Size" || label == "Tracks"; }
 
 namespace {
 Color alpha(Color c, float a) { return {c.r, c.g, c.b, a}; }
